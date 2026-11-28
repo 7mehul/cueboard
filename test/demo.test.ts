@@ -53,6 +53,29 @@ test('the week on Today: a renewal soon, a coffee waiting for notes, the partner
   assert.ok(t.owed.some(o => o.overdue && /SSO/.test(o.text)));
 });
 
+test('the demo week reads right at any hour: the coffee waiting for notes and the check-in ahead, both in working hours', () => {
+  for (const when of ['2026-10-29T00:40:00-04:00', '2026-10-29T07:00:00-04:00', '2026-10-29T08:50:00-04:00', '2026-10-29T13:10:00-04:00',
+    '2026-10-29T16:40:00-04:00', '2026-10-29T18:30:00-04:00', '2026-10-29T23:20:00-04:00']) {
+    const at = new Date(when), w = demoWorld(at);
+    const ev = (id: string) => w.events.find(e => e.id === id)!;
+    const coffee = new Date(ev('demo_loomwise_coffee').start), checkIn = new Date(ev('demo_brightline_renewal').start);
+    for (const [name, d, mins] of [['coffee', coffee, 45], ['check-in', checkIn, 45]] as const) {
+      const from = d.getHours() + d.getMinutes() / 60, to = from + mins / 60;
+      assert.ok(from >= 8 && to <= 19, `${name} at ${d.toTimeString().slice(0, 5)} when it's ${when}`);
+    }
+    assert.ok(coffee.getTime() + 45 * 60_000 <= at.getTime(), `the coffee is over at ${when}`);
+    assert.ok(checkIn > at && checkIn.getTime() - at.getTime() < 18 * 3600_000, `the check-in is ahead and soon at ${when}`);
+    const lena = w.seed.concat(w.known).find(d => d.doc.id === 'demo-lena-notes')!;
+    assert.equal(lena.doc.date, ymdOf(coffee), `Lena's notes are dated the day of the coffee at ${when}`);
+    const m = syncCalendar(demoMemory(at), w.events, { now: at.toISOString(), from: new Date(at.getTime() - 14 * 864e5).toISOString(), to: new Date(at.getTime() + 14 * 864e5).toISOString() }).memory;
+    const t = todayModel(m, at.toISOString(), []);
+    const where = Object.fromEntries(t.sections.flatMap(s => s.meetings.map(x => [x.title, s.key])));
+    assert.equal(where['Coffee with Lena (Loomwise)'], 'earlier', when);
+    assert.ok(['today', 'tomorrow'].includes(where['Brightline renewal check-in']), when);
+  }
+});
+const ymdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 test('every meeting ahead gets a board that passes every rule', () => {
   const m = synced();
   for (const mt of m.meetings.filter(x => !x.cancelled && new Date(x.startsAt) > NOW)) {

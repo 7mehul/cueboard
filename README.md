@@ -135,7 +135,8 @@ The floating window only shows up for the other side if you share your entire sc
 window or a tab instead (it says so the first time it opens).
 
 Lines the engine drafted keep a green bar if they came from a past meeting, a dashed box if
-they're unknown, and the source they came from (hover a line, or click a card in Float). Rewriting a line makes it yours and removes the marker. New boards can start from
+they're unknown, and the source they came from (hover a line; on a touchscreen, tap the card and choose
+**Sources**; in Float, click a card). Rewriting a line makes it yours and removes the marker. New boards can start from
 the sample meetings (boards menu → New board from a meeting) until real meeting data is connected.
 
 ## The goal and the plan
@@ -319,6 +320,9 @@ the boards draft themselves. Alex Rivera is raising a seed round and selling at 
 | Larkspur Ventures | Partner meeting tomorrow; the first call's notes are in (sample) Granola, not memory |
 | Northwind Logistics | A first sales call tomorrow, from an intro email |
 | Fieldstone CRM | A partnership, technical follow-up in three days |
+
+The check-in and the coffee are timed from when you load it, inside working hours: late in the day
+the coffee was that afternoon and the check-in is the next morning.
 
 Today shows a **Things to try** guide: Sofia's email updating the Brightline board, Lena's notes
 landing on Maya's card for tomorrow, importing the Maya call from Granola, keeping the cohort

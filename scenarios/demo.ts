@@ -9,10 +9,11 @@ import type { UserProfile } from '../src/types.ts';
 // A founder's week to explore Cueboard with (node scripts/serve.ts --demo). Alex Rivera is raising
 // a seed round and selling at the same time. Five relationships, each at a different point:
 // - Larkspur Ventures: partner meeting tomorrow. The first call's notes are in Granola, not memory.
-// - Brightline Health: a customer whose renewal is at risk, check-in in about 90 minutes.
+// - Brightline Health: a customer whose renewal is at risk, check-in in about 90 minutes (in working
+//   hours: late in the day it's the next morning).
 // - Northwind Logistics: a first sales call tomorrow, from an intro email.
 // - Fieldstone CRM: a partnership, technical follow-up in three days.
-// - Loomwise: coffee with Lena that just ended, waiting for notes.
+// - Loomwise: coffee with Lena that just ended (or this afternoon, or yesterday's), waiting for notes.
 // Everything is dated from today, so the week is always this week. Every document carries the
 // reading a good model would give, so the stand-in model (--fake-model) can play the whole thing.
 
@@ -43,6 +44,18 @@ export function demoWorld(now = new Date()): DemoWorld {
   const longDay = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const renewal = D(25), decision = D(12);
   const today = D(0);
+  // The two meetings timed from now stay in working hours. In the day, the coffee ended about half
+  // an hour ago and the renewal check-in is about 90 minutes away. In the evening the coffee was this
+  // afternoon and the check-in is tomorrow morning; before the day starts, the coffee was yesterday
+  // afternoon and the check-in is this morning.
+  const hour = (d: Date) => d.getHours() + d.getMinutes() / 60;
+  const sameDay = (d: Date) => ymd(d) === ymd(now);
+  let coffeeStart = quarter(now.getTime() - 75 * 60_000, false);
+  if (!sameDay(coffeeStart) || hour(coffeeStart) < 8) coffeeStart = D(-1, 16);
+  else if (hour(coffeeStart) > 17) coffeeStart = D(0, 16);
+  let soon = quarter(now.getTime() + 90 * 60_000, true);
+  if (!sameDay(soon) || hour(soon) > 18) soon = D(1, 9);
+  else if (hour(soon) < 9) soon = D(0, 9);
 
   // ---------- what memory already holds ----------
   const samIntro: DemoDoc = {
@@ -255,9 +268,8 @@ Small-team churn: 2.6%` },
     },
   };
 
-  const coffeeStart = quarter(now.getTime() - 75 * 60_000, false);
   const lena: DemoDoc = {
-    doc: { id: 'demo-lena-notes', kind: 'notes', date: ymd(today), text: `Coffee with Lena Park (Loomwise), ${short(today)}
+    doc: { id: 'demo-lena-notes', kind: 'notes', date: ymd(coffeeStart), text: `Coffee with Lena Park (Loomwise), ${short(coffeeStart)}
 
 - Lena founded Loomwise. Maya led their seed, so she knows how Maya works.
 - Lena says Maya always pushes on churn and wants cohort data before partners.
@@ -266,7 +278,7 @@ Small-team churn: 2.6%` },
 - She'll put in a good word with Maya before our partner meeting.` },
     ideal: {
       ...none, summary: 'Your notes from coffee with Lena',
-      happened: { kind: 'meeting', date: ymd(today), summary: 'Loomwise’s CS team could pilot in December', peopleRefs: ['p1'], quote: "Loomwise's customer success team (8 people) could pilot Cueboard in December." },
+      happened: { kind: 'meeting', date: ymd(coffeeStart), summary: 'Loomwise’s CS team could pilot in December', peopleRefs: ['p1'], quote: "Loomwise's customer success team (8 people) could pilot Cueboard in December." },
       people: [{ ref: 'p1', knownId: null, name: 'Lena Park', email: null, companyRef: 'c1' }, { ref: 'p2', knownId: null, name: 'Maya Chen', email: null, companyRef: null }],
       companies: [{ ref: 'c1', knownId: null, name: 'Loomwise', domain: null }],
       facts: [
@@ -310,7 +322,7 @@ Subject: Brightline renewal: pricing
 
 Hi Alex,
 
-Ahead of today's call: to renew, we'd need a 15% discount at 32 seats, and a decision by ${longDay(decision)}. Jordan tells me SSO is still the blocker for IT.
+Ahead of our call: to renew, we'd need a 15% discount at 32 seats, and a decision by ${longDay(decision)}. Jordan tells me SSO is still the blocker for IT.
 
 Thanks,
 Sofia` },
@@ -344,7 +356,7 @@ Writes often about data residency and SOC 2 for small SaaS teams.` },
 
   const samples: DemoSample[] = [
     { id: 'lena', label: 'Notes from coffee with Lena', hint: 'After the Loomwise coffee: what Lena said about Maya lands on the Larkspur board too', text: lena.doc.text },
-    { id: 'sofia', label: 'Email from Sofia (Brightline)', hint: 'New terms before today’s renewal call: watch the Brightline board update', text: sofia.doc.text },
+    { id: 'sofia', label: 'Email from Sofia (Brightline)', hint: 'New terms before the renewal call: watch the Brightline board update', text: sofia.doc.text },
     { id: 'cohort', label: 'Your cohort email to Maya', hint: 'After importing the Granola call: the promise to Maya is marked done', text: cohortEmail.doc.text },
     { id: 'hana', label: 'Hana Ito’s profile', hint: 'Before the Fieldstone follow-up: who the CTO is', text: hana.doc.text },
   ];
@@ -354,7 +366,6 @@ Writes often about data residency and SOC 2 for small SaaS teams.` },
   const gcal = (id: string) => `https://calendar.google.com/calendar/event?eid=${id}`;
   const ev = (id: string, title: string, start: Date, minutes: number, attendees: CalendarEvent['attendees'], more: Partial<CalendarEvent> = {}): CalendarEvent =>
     ({ id, title, start: start.toISOString(), end: new Date(start.getTime() + minutes * 60_000).toISOString(), status: 'confirmed', kind: 'default', url: gcal(id), attendees: [me, ...attendees], ...more });
-  const soon = quarter(now.getTime() + 90 * 60_000, true);
   const events: CalendarEvent[] = [
     ev('demo_brightline_renewal', 'Brightline renewal check-in', soon, 45,
       [{ email: 'jordan.ellis@brightlinehealth.example', name: 'Jordan Ellis', response: 'accepted' }, { email: 'sofia.marin@brightlinehealth.example', name: 'Sofia Marin', response: 'accepted' }],
@@ -372,7 +383,7 @@ Writes often about data residency and SOC 2 for small SaaS teams.` },
     ev('demo_fieldstone_call', 'Cueboard <> Fieldstone', D(-8, 13), 30, [{ email: 'omar@fieldstone.example', name: 'Omar Haddad', response: 'accepted' }]),
     // What else a real calendar holds: none of these gets a board.
     ev('demo_team_sync', 'Weekly team sync', D(1, 10), 30, [{ email: 'theo@cueboard.example', name: 'Theo Grant', response: 'accepted' }]),
-    ev('demo_focus', 'Focus time', D(1, 9), 60, [], { kind: 'focusTime' }),
+    ev('demo_focus', 'Focus time', D(1, 13), 60, [], { kind: 'focusTime' }),
     { ...ev('demo_sam_coffee', 'Coffee with Sam', D(2, 12), 60, [{ email: 'sam@patel.example', name: 'Sam Patel', organizer: true, response: 'accepted' }]), attendees: [{ ...me, response: 'declined' }, { email: 'sam@patel.example', name: 'Sam Patel', organizer: true, response: 'accepted' }] },
     { ...ev('demo_offsite', 'Company offsite', D(4), 0, [{ email: 'theo@cueboard.example', name: 'Theo Grant' }]), start: ymd(D(4)), end: ymd(D(5)), allDay: true },
   ];

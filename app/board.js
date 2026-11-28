@@ -1429,6 +1429,33 @@ function drawCommentPop(focus) {
   pop.hidden = false; positionPop();
   if (focus) setTimeout(() => ta.focus(), 30);
 }
+// Where a card's lines came from. A mouse shows it on hover; a touchscreen has no hover, so the
+// selection bar (and, in Glance, a tap on the card) lists them here. Items and notes have no
+// hover text at all, so this is the only place theirs show on the board.
+const noHover = () => !!S.touchUI || !!(window.matchMedia && matchMedia('(hover: none)').matches);
+function sourcesOf(e) {
+  const out = [];
+  const add = (text, cite) => { if (cite && cite.length) out.push({ text: plainOf(text || ''), cite }); };
+  (e.lines || []).forEach(l => add(l.label ? `${l.label}: ${l.text}` : l.text, l.cite));
+  (e.items || []).forEach(it => add(it.text, it.cite));
+  if (e.type === 'note') add(e.title || e.text, e.cite);
+  if (e.type === 'stat') add(`${e.label ? e.label + ': ' : ''}${e.value}`, e.cite);
+  return out;
+}
+function openSourcesPop(id) {
+  const el = byId(id), list = el ? sourcesOf(el) : [];
+  if (!list.length) return;
+  closePop(); S.pop = id; S.popKind = 'sources';
+  pop.textContent = '';
+  pop.append(
+    h('div', { class: 'pop-head' }, h('strong', { text: 'Where these came from' }), h('button', { class: 'btn icon-only', type: 'button', 'aria-label': 'Close', onclick: closePop }, ic('close'))),
+    h('div', { class: 'cm-on', text: 'On ' + (labelOf(el) || 'this ' + el.type) }),
+    h('div', { class: 'cm-list' }, list.map(s => h('div', { class: 'cm-row' },
+      h('div', { class: 'cm-text', text: s.text.length > 140 ? s.text.slice(0, 139) + '…' : s.text }),
+      h('div', { class: 'cm-meta' }, 'From ', s.cite.map((c, i) => [i ? '; ' : '',
+        c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer', text: c.label }) : c.label, c.date ? ' · ' + c.date : '']))))));
+  pop.hidden = false; positionPop();
+}
 function resolveComment(cid) {
   board().comments = comments().filter(c => c.id !== cid);
   scheduleSave(); renderPins(); drawCommentPop();
@@ -1541,6 +1568,7 @@ function updateSelTools() {
     selbar.append(tbtn('edit', 'Edit data', () => openChartEditor(el.id), { showLabel: true }),
       seg([['bar', 'Bar'], ['line', 'Line']], el.kind, k => { pushUndo(); el.kind = k; refreshChart(el); scheduleSave(); updateSelTools(); }), sep());
   }
+  if (sourcesOf(el).length) selbar.append(tbtn('info', 'Sources', () => openSourcesPop(el.id), { showLabel: noHover() }));
   selbar.append(tbtn('comment', 'Comment', () => openCommentPop(el.id, true)));
   if (!AI.off) selbar.append(tbtn('spark', 'Ask', () => { setAssistant(true); asIn.focus(); }, { showLabel: true }));
   if (!isSec(el)) selbar.append(tbtn('section', 'Put in a section', wrapInSection));
@@ -2320,7 +2348,7 @@ async function boardFromSample(sampleId) {
       const r = await Engine.boardForSmart(sampleId, sample);
       if (r) {
         cb = r.board;
-        note = r.mode === 'model' ? `Read as: ${r.brief.step}. Hover anything to see why it’s there.` : 'Claude couldn’t read this one, so the rules drafted it.';
+        note = r.mode === 'model' ? `Read as: ${r.brief.step}. ${noHover() ? 'Tap a card, then Sources, to see where its lines came from.' : 'Hover anything to see why it’s there.'}` : 'Claude couldn’t read this one, so the rules drafted it.';
       }
     } catch (_) { cb = null; }
   }
@@ -2534,8 +2562,11 @@ function focusEl(id) {
   const b = boxOf(e);
   fitRect({ x: b.x - 16, y: b.y - 16, w: b.w + 32, h: b.h + 32 }, 2.4, true);
   const chip = gChips.querySelector(`[data-id="${id}"]`); if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // No hover on a touchscreen: the card zoomed to shows where its lines came from.
+  closePop();
+  if (noHover() && sourcesOf(e).length) openSourcesPop(id);
 }
-function unfocus() { S.focused = null; nodes.forEach(x => x.classList.remove('lit')); gChips.querySelectorAll('.gchip').forEach(c => c.classList.remove('on')); fitAll(true); }
+function unfocus() { S.focused = null; closePop(); nodes.forEach(x => x.classList.remove('lit')); gChips.querySelectorAll('.gchip').forEach(c => c.classList.remove('on')); fitAll(true); }
 let asWasOpen = false;
 function enterGlance() {
   blurField();
@@ -2659,7 +2690,9 @@ async function openSheet(mode, opts) {
   const b = board();
   const mid = opts.meetingId || (mode === 'notes' && b && b.meetingId);
   const m = mid ? Mem.data.meetings.find(x => x.id === mid) : null;
-  R = { mode, meeting: m, busy: false, text: opts.text || '', fix: {} };
+  endSheet();
+  // fromToday: the text came from Today's paste box, which empties once it's saved.
+  R = { mode, meeting: m, busy: false, text: opts.text || '', fix: {}, fromToday: !!opts.fromToday };
   sheet.hidden = false;
   if (!Mem.data.user) { sheetYou(); return; }
   if (opts.go && R.text.trim()) {
@@ -2692,7 +2725,9 @@ function pasteApart(ta, after) {
     after();
   });
 }
-function closeSheet() { sheet.hidden = true; sheet.textContent = ''; R = {}; }
+function closeSheet() { endSheet(); sheet.hidden = true; sheet.textContent = ''; R = {}; }
+// Something waiting on the sheet (invites waiting for About you) hears that it's gone.
+function endSheet() { const f = R.onClose; R.onClose = null; if (f) f(); }
 const sheetOpen = () => !sheet.hidden;
 function sheetFrame(title, sub, body, foot) {
   sheet.textContent = '';
@@ -2911,6 +2946,7 @@ function sheetReview() {
     const s = Engine.saveDocuments(Mem.data, read, choices, meeting, R.fromDoc);
     Mem.data = s.memory;
     await saveMemory();
+    if (R.fromToday) { TD.draft = ''; queueToday(); }
     closeSheet();
     if (s.meetingId) boardFromMemory(s.meetingId, s.added);
     else if (target && target !== 'none') boardFromMemory(target, s.added);
@@ -2992,7 +3028,7 @@ async function draftFromMemory(meetingId, added, opts) {
   closeToday();
   switchBoard(b.id);
   const saved = added ? `Saved ${added} things to memory. ` : '';
-  toast(saved + (r.mode === 'model' ? `Read as: ${r.brief.step}. Hover anything to see why it’s there.`
+  toast(saved + (r.mode === 'model' ? `Read as: ${r.brief.step}. ${noHover() ? 'Tap a card, then Sources, to see where its lines came from.' : 'Hover anything to see why it’s there.'}`
     : r.stage === 'followup' ? 'What you know from last time is marked in green.' : 'Drafted from what you pasted. Move, edit or delete anything.'));
   return b.id;
 }
@@ -3148,7 +3184,7 @@ async function openNotesImport(appId) {
   const apps = (await notesStatus()).sources, on = apps.filter(s => s.available);
   const app = apps.find(s => s.id === appId) || (on.length === 1 ? on[0] : apps.length === 1 ? apps[0] : null);
   const first = app ? () => notesPick(app) : notesChoose;
-  R = { mode: 'import', busy: false, back: first };
+  endSheet(); R = { mode: 'import', busy: false, back: first };
   // About you first, once there's an app to read from: no point asking before it can answer.
   if (!Mem.data.user && (app ? app.available : on.length)) { R.afterYou = first; sheetYou(); return; }
   first();
@@ -3385,18 +3421,24 @@ async function importInvites(text) {
   const self = (Mem.data.user && Mem.data.user.email) || CAL.email;
   if (!self) {
     // Without knowing which guest is you, you'd end up as a guest at your own meeting. Invites
-    // dropped meanwhile wait together; left without an email, they're not added.
-    INVITES_WAITING.push(text);
-    if (INVITES_WAITING.length > 1) return false;
-    R = { mode: 'prep', afterYou: () => {
-      closeSheet();
-      const all = INVITES_WAITING.splice(0);
-      if (Mem.data.user && Mem.data.user.email) importInvites(all.join('\n'));
-      else toast('Invites need your email, so Cueboard can tell you from the guests. Add it in About you.');
-    } };
-    sheet.hidden = false; sheetYou();
-    toast('Add your email first, so Cueboard can tell you from the guests.');
-    return false;
+    // dropped meanwhile wait together for About you, and each hears whether it was added in the
+    // end; closed without an email, none is.
+    return new Promise(done => {
+      INVITES_WAITING.push({ text, done });
+      if (INVITES_WAITING.length > 1) return;
+      const settle = ok => INVITES_WAITING.splice(0).forEach(x => x.done(ok));
+      endSheet();
+      R = { mode: 'prep', onClose: () => settle(false), afterYou: async () => {
+        const all = INVITES_WAITING.splice(0);
+        R.onClose = null; closeSheet();
+        let ok = false;
+        if (Mem.data.user && Mem.data.user.email) ok = await importInvites(all.map(x => x.text).join('\n'));
+        else toast('Invites need your email, so Cueboard can tell you from the guests. Add it in About you.');
+        all.forEach(x => x.done(ok));
+      } };
+      sheet.hidden = false; sheetYou();
+      toast('Add your email first, so Cueboard can tell you from the guests.');
+    });
   }
   let cal;
   const now = Date.now(), at = new Date(now).toISOString();
@@ -3490,12 +3532,12 @@ function claudeCard() {
 }
 function openDemo() {
   closeMenu(); blurField(); exitPen();
-  R = { mode: 'demo' };
+  endSheet(); R = { mode: 'demo' };
   sheet.hidden = false;
   sheetFrame('Load the demo week', 'Alex Rivera is a founder raising a seed round and selling at the same time. This week:',
     [h('ul', { class: 'demo-list' },
-      h('li', {}, h('b', { text: 'Brightline Health' }), ' · a customer renewal at risk, check-in in about 90 minutes'),
-      h('li', {}, h('b', { text: 'Loomwise' }), ' · coffee with Lena that just ended, waiting for your notes'),
+      h('li', {}, h('b', { text: 'Brightline Health' }), ' · a customer renewal at risk, check-in coming up'),
+      h('li', {}, h('b', { text: 'Loomwise' }), ' · coffee with Lena that’s over, waiting for your notes'),
       h('li', {}, h('b', { text: 'Larkspur Ventures' }), ' · the partner meeting tomorrow; the first call’s notes are in Granola'),
       h('li', {}, h('b', { text: 'Northwind Logistics' }), ' · a first sales call tomorrow, from an intro email'),
       h('li', {}, h('b', { text: 'Fieldstone CRM' }), ' · a partnership, technical follow-up in three days')),
@@ -3537,11 +3579,16 @@ function demoGuide() {
     h('div', { class: 'demo-t', text: title }), h('div', { class: 'td-muted', text: hint }),
     label ? h('button', { class: 'btn', type: 'button', onclick: () => { markDemo(k); fn(); } }, label) : null);
   const lena = meetingOf('demo_loomwise_coffee');
+  const lenaWhen = m => {
+    const s = m && new Date(m.startsAt), end = s ? s.getTime() + m.durationMin * 60000 : 0;
+    if (!s || Date.now() - end < 2 * 3600e3) return 'Coffee with Lena just ended';
+    return s.toDateString() === new Date().toDateString() ? 'Coffee with Lena, earlier today' : 'Coffee with Lena, yesterday';
+  };
   return h('div', { class: 'td-owed demo-guide' }, h('h2', { text: 'Things to try' }),
     h('ol', {},
-      step('brightline', 'Open the Brightline board', 'A renewal at risk: the promise you’re late on, seats falling, their price objection and your answer. Hover any line to see where it came from.', 'Open it', () => openMeeting('demo_brightline_renewal')),
+      step('brightline', 'Open the Brightline board', `A renewal at risk: the promise you’re late on, seats falling, their price objection and your answer. ${noHover() ? 'Tap a card, then Sources,' : 'Hover a line, or select a card and choose Sources,'} to see where it came from.`, 'Open it', () => openMeeting('demo_brightline_renewal')),
       step('sofia', 'New terms arrive before the call', 'Paste Sofia’s email and read it. The Brightline board updates itself and keeps anything you changed.', 'Paste Sofia’s email', () => pasteSample('sofia')),
-      step('lena', 'Coffee with Lena just ended', 'Add what happened. What Lena says about Maya ends up on tomorrow’s Larkspur board too.', 'Add the notes', () => { if (lena) openSheet('notes', { meetingId: lena.id, text: sampleText('lena') }); }),
+      step('lena', lenaWhen(lena), 'Add what happened. What Lena says about Maya ends up on tomorrow’s Larkspur board too.', 'Add the notes', () => { if (lena) openSheet('notes', { meetingId: lena.id, text: sampleText('lena') }); }),
       step('granola', 'Bring in the call with Maya from Granola', 'The partner meeting board learns where you left off: the cohort table, churn, the Zoom question.', notesOffered() ? 'Import from Granola' : null, () => openNotesImport('granola')),
       step('cohort', 'Keep a promise', 'Paste the email where you sent Maya the cohort table. The promise drops off what you owe.', 'Paste the email', () => pasteSample('cohort')),
       step('float', 'Float a board beside the call', 'A small window over Zoom or Meet in Chrome. H hides it, S shows sources, F finds anything.', 'Float the Larkspur board', () => openMeeting('demo_larkspur_partner', true)),
@@ -3553,7 +3600,7 @@ function demoGuide() {
 // changed since you last spoke and what's owed, and one box to paste a new meeting into.
 const todayEl = h('section', { id: 'today', hidden: true, 'aria-label': 'Today' });
 app.append(todayEl);
-const TD = { open: false, busy: new Set(), draft: '', t: 0, iv: 0, goals: {}, goalEdit: null };
+const TD = { open: false, busy: new Set(), draft: '', t: 0, iv: 0, goals: {}, goalEdit: null, flash: null, flashT: 0 };
 const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const STATUS_CHIP = {
   ready: ['Board ready', 'ok'], not_prepped: ['Not prepped yet', 'plain'], needs_notes: ['Needs your notes', 'warn'],
@@ -3583,7 +3630,19 @@ async function makeFromToday(id) {
   TD.busy.add(id); renderToday();
   let bid = null;
   try { bid = await boardFromMemory(id, 0, { open: false }); } finally { TD.busy.delete(id); renderToday(); }
-  if (bid) toast('Board ready', { label: 'Open', fn: () => openFromToday(id) });
+  if (!bid) return;
+  const m = Mem.data && Mem.data.meetings.find(x => x.id === id);
+  toast(m ? `Board ready: ${m.title}` : 'Board ready', { label: 'Open', fn: () => openFromToday(id) });
+  flashMeeting(id);
+}
+// The meeting whose board just got made lights up on Today, scrolled into view unless you're typing.
+function flashMeeting(id) {
+  if (!TD.open) return;
+  TD.flash = id; renderToday();
+  const card = todayEl.querySelector(`.td-card[data-meeting="${CSS.escape(id)}"]`);
+  const a = document.activeElement;
+  if (card && card.scrollIntoView && !(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  clearTimeout(TD.flashT); TD.flashT = setTimeout(() => { TD.flash = null; }, 3000);
 }
 function openFromToday(id, float) {
   const b = boardFor(id); if (!b) return;
@@ -3666,12 +3725,12 @@ function renderToday() {
       importInvites(invites.join('\n')).then(ok => {
         if (!ok) return;
         TD.draft = rest; renderToday();
-        if (rest) openSheet('prep', { text: rest, go: true });
+        if (rest) openSheet('prep', { text: rest, go: true, fromToday: true });
       });
       return;
     }
-    TD.draft = '';
-    openSheet('prep', { text, go: true });
+    // The text stays in the box until what was read is saved: closing the sheet loses nothing.
+    openSheet('prep', { text, go: true, fromToday: true });
   } }, ic('spark'), 'Read them');
   const samples = DEMO.on && DEMO.samples.length ? h('div', { class: 'demo-samples' }, h('span', { class: 'td-muted', text: 'Demo documents:' }),
     DEMO.samples.map(x => h('button', { class: 'btn', type: 'button', title: x.hint, onclick: () => pasteSample(x.id) }, x.label))) : null;
@@ -3735,7 +3794,7 @@ function meetingCard(m, key, now) {
       } }, input, h('button', { class: 'btn', type: 'submit' }, m.goal ? 'Save' : 'Set goal'));
     }
   }
-  return h('article', { class: 'td-card' },
+  return h('article', { class: 'td-card' + (TD.flash === m.id ? ' td-new' : ''), 'data-meeting': m.id },
     h('div', { class: 'td-meta' }, h('span', { class: 'td-time', text: when }), h('span', { class: 'td-tag ' + tone, text: chip }),
       h('span', { class: 'td-muted', text: m.stage === 'followup' ? `Follow-up · meeting ${m.meetingNo}` : 'First meeting' }),
       made && made.auto ? h('span', { class: 'td-muted', text: `Drafted for you · ${hm(new Date(made.at))}` }) : null),
@@ -4579,7 +4638,7 @@ const writesRecap = () => aiReady() && !(MODEL.status && MODEL.status.model === 
 async function openRecap() {
   closeMenu(); blurField();
   if (!board() || !els().length) { toast('Nothing on this board to recap yet'); return; }
-  R = { mode: 'recap', busy: false }; sheet.hidden = false;
+  endSheet(); R = { mode: 'recap', busy: false }; sheet.hidden = false;
   const draw = (text, by) => {
     R.busy = false;
     const ta = h('textarea', { class: 'in sh-ta rc-ta', rows: 16, 'aria-label': 'The recap', spellcheck: 'true' });
@@ -4657,7 +4716,7 @@ function confirmRestore(data) {
   const mem = data.memory && typeof data.memory === 'object' ? data.memory : null;
   const people = mem && Array.isArray(mem.people) ? mem.people.length : 0;
   const emptyHere = !Mem.data || (!Mem.data.people.length && !Mem.data.meetings.length);
-  R = { mode: 'restore', busy: false }; sheet.hidden = false;
+  endSheet(); R = { mode: 'restore', busy: false }; sheet.hidden = false;
   const box = h('input', { type: 'checkbox', id: 'rs-mem', checked: !!mem && emptyHere });
   const when = isFinite(Date.parse(data.at)) ? new Date(data.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'an earlier date';
   sheetFrame('Restore from a backup', `Made ${when}: ${bs.length} ${bs.length === 1 ? 'board' : 'boards'}${mem ? (people ? `, and memory of ${people} ${people === 1 ? 'person' : 'people'}` : ', and memory') : ''}.`,
@@ -4688,9 +4747,15 @@ function toast(msg, action) {
   toastEl.append(h('span', { text: msg }));
   if (action) toastEl.append(h('button', { class: 'btn', type: 'button', onclick: () => { hideToast(); action.fn(); } }, action.label));
   toastEl.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(hideToast, 4200);
+  // Long enough to read, longer when there's something to press; held while the pointer or focus is on it.
+  armToast(action ? 10000 : clamp(String(msg).length * 65, 4200, 8000));
 }
-function hideToast() { toastEl.hidden = true; }
+function armToast(ms) { clearTimeout(toastT); toastT = setTimeout(hideToast, ms); }
+function hideToast() { clearTimeout(toastT); toastEl.hidden = true; }
+toastEl.addEventListener('pointerenter', () => clearTimeout(toastT));
+toastEl.addEventListener('pointerleave', () => { if (!toastEl.hidden && !toastEl.contains(document.activeElement)) armToast(2500); });
+toastEl.addEventListener('focusin', () => clearTimeout(toastT));
+toastEl.addEventListener('focusout', () => { if (!toastEl.hidden) armToast(2500); });
 
 /* ================= pointer input ================= */
 let drag = null, pinch = null;

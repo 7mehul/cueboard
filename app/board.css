@@ -691,6 +691,9 @@ body.rotating,body.rotating *{cursor:grabbing!important}
 .td-empty{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:24px;color:var(--muted);line-height:1.5}
 .td-empty p{margin:0;max-width:56ch}
 .td-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
+.td-card.td-new{animation:td-new 2.6s ease}
+@keyframes td-new{0%,55%{border-color:var(--accent);box-shadow:var(--shadow),0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}}
+@media (prefers-reduced-motion: reduce){.td-card.td-new{animation:none;border-color:var(--accent)}}
 .td-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .td-time{font:500 14px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--muted)}
 .td-tag{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
