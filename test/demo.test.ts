@@ -157,5 +157,17 @@ test('the demo week reads right in any month: no number from the future, no dead
       const due = new Date(`${d[1]}, ${at.getFullYear()}`), due2 = new Date(`${d[1]}, ${at.getFullYear() + 1}`);
       assert.ok(due.getTime() > at.getTime() || due2.getTime() - at.getTime() < 60 * 864e5, `${d[0]} at ${when}`);
     }
+    // Every mention of the renewal names the same day, in the documents and the invite alike (real
+    // Claude asked "Is the renewal date December 23 or November 15?" when two of them didn't).
+    const all = [text, ...w.events.map(e => e.description || '')].join('\n');
+    const renewal = /renewal date is (\w+) (\d+)/.exec(all)!;
+    assert.ok(renewal, `the renewal date at ${when}`);
+    for (const d of all.matchAll(/before the (\w+ \d+) renewal/g)) assert.equal(d[1], `${renewal[1]} ${renewal[2]}`, `${d[0]} at ${when}`);
+    for (const d of all.matchAll(/[Rr]enewal is coming up in (\w+)/g)) assert.equal(d[1], renewal[1], `${d[0]} at ${when}`);
+    // Months said about the past are behind, plans are ahead, and no season is named.
+    const monthsFrom = (name: string) => { const i = new Date(`${name} 1, 2000`).getMonth(); return (i - at.getMonth() + 12) % 12; };
+    for (const d of all.matchAll(/down from \d+ in (\w+)/g)) assert.ok(monthsFrom(d[1]) >= 9 || monthsFrom(d[1]) === 0, `${d[0]} at ${when}`);
+    for (const d of all.matchAll(/could pilot Cueboard in (\w+)/g)) assert.ok(monthsFrom(d[1]) >= 0 && monthsFrom(d[1]) <= 2, `${d[0]} at ${when}`);
+    assert.doesNotMatch(all, /\b(?:summer|winter|spring|autumn)\b/i, `a season named at ${when}`);
   }
 });

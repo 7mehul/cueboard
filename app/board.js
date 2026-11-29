@@ -2168,18 +2168,38 @@ function fixLayout() {
       if (it.grow.h) it.el.h = Math.min(1600, it.grow.h);
       if (it.grow.w) it.el.w = Math.min(2400, it.grow.w);
       const n = nodes.get(it.el.id); if (n) { applySize(n, it.el); refreshChart(it.el); }
-    } else {
-      const [p, q] = it.pair.slice().sort((u, v) => (u.box.y - v.box.y) || (u.box.x - v.box.x));
-      const dx = p.box.x + p.box.w + GAP - q.box.x, dy = p.box.y + p.box.h + GAP - q.box.y;
-      const right = dx > 0 && (dy <= 0 || dx < dy);
-      for (const e of q.members) moveTo(e, right ? e.x + dx : e.x, right ? e.y : e.y + dy);
-    }
+    } else stepApart(it);
     fixed++;
     list = layoutIssues();
   }
   afterMove(); updateIssues();
   toast(`Fixed ${said}, keeping your layout. Tidy again to rearrange the whole board.`, { label: 'Undo', fn: undo });
   return before;
+}
+// One overlap cleared with the smallest move: the later of the two in reading order steps right
+// or down, whichever is less. Gives back what moved.
+function stepApart(it) {
+  const [p, q] = it.pair.slice().sort((u, v) => (u.box.y - v.box.y) || (u.box.x - v.box.x));
+  const dx = p.box.x + p.box.w + GAP - q.box.x, dy = p.box.y + p.box.h + GAP - q.box.y;
+  const right = dx > 0 && (dy <= 0 || dx < dy);
+  for (const e of q.members) moveTo(e, right ? e.x + dx : e.x, right ? e.y : e.y + dy);
+  return q.members;
+}
+const issueKey = it => it.ids.slice().sort().join('|');
+// What Claude changed can grow a card over its neighbours (one line rewritten as two steps). The
+// overlaps that change caused are cleared the way Tidy would, and so is whatever those moves then
+// cover; overlaps that were there before are left for Tidy. Runs inside Claude's undo step.
+function clearCaused(ids, before) {
+  const touched = new Set(ids);
+  let moved = 0;
+  for (let guard = 0; guard < 40; guard++) {
+    const it = layoutIssues().find(i => i.kind === 'overlap' && !before.has(issueKey(i)) && i.ids.some(id => touched.has(id)));
+    if (!it) break;
+    for (const e of stepApart(it)) touched.add(e.id);
+    moved++;
+  }
+  if (moved) afterMove();
+  return moved;
 }
 // The Tidy button says how many there are, and shows them while the pointer is on it.
 let issuesT = 0;
@@ -2971,12 +2991,19 @@ const DRAFTING = new Map();
 function boardFromMemory(meetingId, added, opts) {
   const was = DRAFTING.get(meetingId) || Promise.resolve();
   const run = was.catch(() => { }).then(() => {
-    // An automatic draft that another one just finished has nothing left to do.
-    if (opts && opts.auto && DRAFTING.get(meetingId) !== run && boardFor(meetingId) && !(opts && opts.goal)) return boardFor(meetingId).id;
+    // An automatic draft that waited for another one has nothing left to do once that one has
+    // made the board from what memory holds now. A paste saves memory, which queues an automatic
+    // draft while the paste's own update is still reading; without this it bills the same
+    // reading twice.
+    if (opts && opts.auto && !opts.goal && upToDate(meetingId)) return boardFor(meetingId).id;
     return draftFromMemory(meetingId, added, opts);
   }).finally(() => { if (DRAFTING.get(meetingId) === run) DRAFTING.delete(meetingId); });
   DRAFTING.set(meetingId, run);
   return run;
+}
+function upToDate(meetingId) {
+  const b = boardFor(meetingId);
+  return !!(b && b.gen && Engine.meetingInputs && Mem.data && b.gen.inputs === Engine.meetingInputs(Mem.data, meetingId, Date.now()));
 }
 async function draftFromMemory(meetingId, added, opts) {
   opts = opts || {};
@@ -3477,7 +3504,8 @@ async function autoPrep() {
       // A meeting whose goal was just set is already being redrawn around it.
       const free = x => !AP.skip.has(x) && !AP.hold.has(x);
       const id = plan.make.find(free) || plan.refresh.find(x => free(x) && x !== here);
-      if (here && plan.refresh.includes(here) && !AP.hold.has(here)) {
+      // Not while that board is already being brought up to date (a paste's own update).
+      if (here && plan.refresh.includes(here) && !AP.hold.has(here) && !DRAFTING.has(here)) {
         const key = here + ':' + (board().gen ? board().gen.inputs : '');
         if (!AP.offered.has(key)) { AP.offered.add(key); toast('There’s new information for this board.', { label: 'Update it', fn: () => boardFromMemory(here, 0, { open: true }) }); }
       }
@@ -4261,6 +4289,7 @@ function keepCites(cur, e) {
 function applyActions(acts, opts) {
   if (!Array.isArray(acts) || !acts.length) return null;
   const snap = snapshot();
+  const issuesBefore = new Set(layoutIssues().map(issueKey));
   const list = els(), wasEmpty = list.length === 0;
   const added = [], toPlace = [], changedIds = [];
   let updated = 0, removed = 0, linked = 0, tidied = false;
@@ -4303,6 +4332,7 @@ function applyActions(acts, opts) {
   renderAll();
   if (toPlace.length) placeNew(toPlace);
   if (tidied) tidyLayout(true);
+  else clearCaused([...changedIds, ...added.map(e => e.id)], issuesBefore);
   added.forEach(e => { const n = nodes.get(e.id); if (n) n.classList.add('fresh'); });
   changedIds.forEach(id => { const n = nodes.get(id); if (n) n.classList.add('changed'); });
   renderLinks(); scheduleSave(); updateEmpty(); positionSelTools();

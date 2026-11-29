@@ -42,7 +42,7 @@ export function demoWorld(now = new Date()): DemoWorld {
   const monthEnd = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
   const early = monthEnd(D(-170)), recent = monthEnd(D(-60)), afterRecent = new Date(recent.getFullYear(), recent.getMonth() + 1, 1, 12);
   const longDay = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-  const renewal = D(25), decision = D(12);
+  const renewal = D(25), decision = D(12), pilot = D(30);
   const today = D(0);
   // The two meetings timed from now stay in working hours. In the day, the coffee ended about half
   // an hour ago and the renewal check-in is about 90 minutes away. In the evening the coffee was this
@@ -91,12 +91,12 @@ Sam` },
     doc: { id: 'demo-brightline-qbr', kind: 'notes', date: ymd(D(-30)), text: `Brightline Health QBR, ${short(D(-30))}
 
 - Jordan Ellis (VP Operations) ran it. She's our champion there.
-- 40 active seats today, down from 44 in the summer. Usage dropped in the two Phoenix clinic teams.
+- 40 active seats today, down from 44 in ${monthName(D(-75))}. Usage dropped in the two Phoenix clinic teams.
 - Jordan asked about SSO again. Their IT won't approve the renewal without it.
 - I'll send Jordan our SSO timeline by ${short(D(-16))}.
 - Pushback on price: "Otter is half the price per seat."
 - I said our boards replace prep time, not just notes. Brightline's reps save about 40 minutes a week.
-- Renewal is coming up in November.` },
+- Renewal is coming up in ${monthName(renewal)}.` },
     ideal: {
       ...none, summary: 'Your notes from the Brightline QBR',
       happened: { kind: 'meeting', date: ymd(D(-30)), summary: 'Usage fell in Phoenix; IT needs SSO to renew', peopleRefs: ['p1'], quote: "Their IT won't approve the renewal without it." },
@@ -106,11 +106,11 @@ Sam` },
         { about: 'p1', topic: 'role', text: 'VP Operations at Brightline; our champion', quote: "Jordan Ellis (VP Operations) ran it. She's our champion there." },
         { about: 'c1', topic: 'pain', text: 'Their IT won’t approve the renewal without SSO', quote: "Their IT won't approve the renewal without it." },
         { about: 'c1', topic: 'news', text: 'Usage dropped in the two Phoenix clinic teams', quote: 'Usage dropped in the two Phoenix clinic teams.' },
-        { about: 'c1', topic: 'decision', text: 'Renewal comes up in November', quote: 'Renewal is coming up in November.' },
+        { about: 'c1', topic: 'decision', text: `Renewal comes up in ${monthName(renewal)}`, quote: `Renewal is coming up in ${monthName(renewal)}.` },
         { about: 'self', topic: 'proof', text: 'Brightline’s reps save about 40 minutes a week', quote: "Brightline's reps save about 40 minutes a week." },
       ],
       numbers: [
-        { owner: 'c1', label: 'Active seats', value: 44, prefix: '', suffix: '', asOf: ymd(D(-75)), better: 'up', sharedWith: [], quote: 'down from 44 in the summer' },
+        { owner: 'c1', label: 'Active seats', value: 44, prefix: '', suffix: '', asOf: ymd(D(-75)), better: 'up', sharedWith: [], quote: `down from 44 in ${monthName(D(-75))}` },
         { owner: 'c1', label: 'Active seats', value: 40, prefix: '', suffix: '', asOf: ymd(D(-30)), better: 'up', sharedWith: [], quote: '40 active seats today' },
       ],
       promises: [{ by: 'user', personRef: 'p1', text: 'Send the SSO timeline', due: ymd(D(-16)), quote: `I'll send Jordan our SSO timeline by ${short(D(-16))}.` }],
@@ -273,19 +273,19 @@ Small-team churn: 2.6%` },
 
 - Lena founded Loomwise. Maya led their seed, so she knows how Maya works.
 - Lena says Maya always pushes on churn and wants cohort data before partners.
-- Loomwise's customer success team (8 people) could pilot Cueboard in December.
+- Loomwise's customer success team (8 people) could pilot Cueboard in ${monthName(pilot)}.
 - I'll send Lena a demo link by Monday.
 - She'll put in a good word with Maya before our partner meeting.` },
     ideal: {
       ...none, summary: 'Your notes from coffee with Lena',
-      happened: { kind: 'meeting', date: ymd(coffeeStart), summary: 'Loomwise’s CS team could pilot in December', peopleRefs: ['p1'], quote: "Loomwise's customer success team (8 people) could pilot Cueboard in December." },
+      happened: { kind: 'meeting', date: ymd(coffeeStart), summary: `Loomwise’s CS team could pilot in ${monthName(pilot)}`, peopleRefs: ['p1'], quote: `Loomwise's customer success team (8 people) could pilot Cueboard in ${monthName(pilot)}.` },
       people: [{ ref: 'p1', knownId: null, name: 'Lena Park', email: null, companyRef: 'c1' }, { ref: 'p2', knownId: null, name: 'Maya Chen', email: null, companyRef: null }],
       companies: [{ ref: 'c1', knownId: null, name: 'Loomwise', domain: null }],
       facts: [
         { about: 'p1', topic: 'role', text: 'Founder of Loomwise', quote: 'Lena founded Loomwise.' },
         { about: 'p1', topic: 'connection', text: 'Maya led Loomwise’s seed', quote: 'Maya led their seed, so she knows how Maya works.' },
         { about: 'p2', topic: 'interest', text: 'Always pushes on churn; wants cohort data before partners', quote: 'Lena says Maya always pushes on churn and wants cohort data before partners.' },
-        { about: 'c1', topic: 'news', text: 'CS team of 8 could pilot Cueboard in December', quote: "Loomwise's customer success team (8 people) could pilot Cueboard in December." },
+        { about: 'c1', topic: 'news', text: `CS team of 8 could pilot Cueboard in ${monthName(pilot)}`, quote: `Loomwise's customer success team (8 people) could pilot Cueboard in ${monthName(pilot)}.` },
       ],
       promises: [
         { by: 'user', personRef: 'p1', text: 'Send a demo link', due: ymd(next(today, 1)), quote: "I'll send Lena a demo link by Monday." },
@@ -369,7 +369,7 @@ Writes often about data residency and SOC 2 for small SaaS teams.` },
   const events: CalendarEvent[] = [
     ev('demo_brightline_renewal', 'Brightline renewal check-in', soon, 45,
       [{ email: 'jordan.ellis@brightlinehealth.example', name: 'Jordan Ellis', response: 'accepted' }, { email: 'sofia.marin@brightlinehealth.example', name: 'Sofia Marin', response: 'accepted' }],
-      { joinUrl: 'https://zoom.us/j/5550101', description: 'Check-in before the November 15 renewal. Agenda: seats, SSO, pricing.<br><br>Join Zoom Meeting<br>https://zoom.us/j/5550101<br>Meeting ID: 555 0101' }),
+      { joinUrl: 'https://zoom.us/j/5550101', description: `Check-in before the ${longDay(renewal)} renewal. Agenda: seats, SSO, pricing.<br><br>Join Zoom Meeting<br>https://zoom.us/j/5550101<br>Meeting ID: 555 0101` }),
     ev('demo_loomwise_coffee', 'Coffee with Lena (Loomwise)', coffeeStart, 45, [{ email: 'lena@loomwise.example', name: 'Lena Park', response: 'accepted' }], { location: 'Blue Bottle, Hayes Valley' }),
     ev('demo_larkspur_partner', 'Larkspur partner meeting: Cueboard', D(1, 11), 45,
       [{ email: 'maya@larkspur.example', name: 'Maya Chen', organizer: true, response: 'accepted' }, { email: 'ben@larkspur.example', name: 'Ben Okoro', response: 'needsAction' }],
