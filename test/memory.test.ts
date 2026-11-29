@@ -79,6 +79,53 @@ test('people: never the user, no made-up emails, unknown ids don’t link', () =
   assert.ok(!p.items.some(i => i.text === 'Founder of Cueboard'));
 });
 
+test('a concern or a promise isn’t filed a second time as a fact from the same words', () => {
+  // What Claude read from Sofia's email in the demo: the 15% ask and the SSO blocker came back
+  // both as Brightline facts and as concerns.
+  const doc = { id: 'd-sofia', kind: 'email' as const, date: '2026-11-28', text: `From: Sofia Marin <sofia.marin@brightlinehealth.example>
+Subject: Brightline renewal: pricing
+
+Hi Alex,
+
+Ahead of our call: to renew, we'd need a 15% discount at 32 seats, and a decision by December 10. Jordan tells me SSO is still the blocker for IT. We use Otter today, and it's half the price.
+
+Thanks,
+Sofia` };
+  const x: Extraction = {
+    summary: 'Sofia’s email on Brightline renewal pricing', meeting: null,
+    happened: { kind: 'email', date: '2026-11-28', summary: 'Wants 15% off at 32 seats, decision Dec 10', peopleRefs: ['p1'], quote: "to renew, we'd need a 15% discount at 32 seats, and a decision by December 10" },
+    people: [{ ref: 'p1', knownId: null, name: 'Sofia Marin', email: null, companyRef: 'c1' }, { ref: 'p2', knownId: null, name: 'Jordan Ellis', email: null, companyRef: 'c1' }],
+    companies: [{ ref: 'c1', knownId: null, name: 'Brightline Health', domain: null }],
+    facts: [
+      { about: 'c1', topic: 'decision', text: 'Renewal decision needed by December 10', quote: 'a decision by December 10' },
+      { about: 'c1', topic: 'pain', text: 'Wants 15% discount to renew at 32 seats', quote: "to renew, we'd need a 15% discount at 32 seats" },
+      { about: 'c1', topic: 'pain', text: 'SSO still blocks IT approval', quote: 'Jordan tells me SSO is still the blocker for IT.' },
+      { about: 'c1', topic: 'tools', text: 'Uses Otter today', quote: "We use Otter today, and it's half the price." },
+    ],
+    numbers: [], promises: [], kept: [], settled: [],
+    objections: [
+      { text: 'SSO is still the blocker', raisedByRef: 'p2', answer: null, quote: 'SSO is still the blocker for IT' },
+      { text: 'Need 15% discount to renew', raisedByRef: 'p1', answer: null, quote: "to renew, we'd need a 15% discount at 32 seats" },
+      { text: 'Otter is half the price', raisedByRef: 'p1', answer: null, quote: "We use Otter today, and it's half the price." },
+    ],
+  };
+  const p = propose(emptyMemory('u', STORY_USER), doc, x);
+  assert.deepEqual(p.items.filter(i => i.kind === 'fact').map(i => i.text), ['Renewal decision needed by December 10', 'Uses Otter today'],
+    'the decision stays, and so does the tool they use, which only shares a sentence with a concern');
+  assert.deepEqual(p.items.filter(i => i.kind === 'objection').map(i => i.text), ['SSO is still the blocker', 'Need 15% discount to renew', 'Otter is half the price']);
+  assert.ok(p.items.some(i => i.kind === 'happened'), 'what happened quotes the same words and is kept: it goes on the timeline');
+  assert.deepEqual(p.dropped, [{ what: 'fact “Wants 15% discount to renew at 32 seats”', why: 'duplicate' }, { what: 'fact “SSO still blocks IT approval”', why: 'duplicate' }]);
+
+  // A promise, likewise.
+  const notes = { id: 'd-qbr', kind: 'notes' as const, date: '2026-11-28', text: 'Jordan asked about SSO again.\nI’ll send Jordan our SSO timeline by Friday.' };
+  const q = propose(emptyMemory('u', STORY_USER), notes, {
+    ...x, summary: 'Notes', happened: null, people: [x.people[1]], companies: [], objections: [],
+    facts: [{ about: 'p2', topic: 'interest', text: 'Waiting on our SSO timeline', quote: 'I’ll send Jordan our SSO timeline by Friday.' }],
+    promises: [{ by: 'user', personRef: 'p2', text: 'Send Jordan the SSO timeline', due: '2026-12-04', quote: 'I’ll send Jordan our SSO timeline by Friday.' }],
+  });
+  assert.deepEqual(q.items.map(i => i.kind), ['promise']);
+});
+
 test('reading the same document twice adds nothing', () => {
   const { m } = ingest(3);
   const s = STORY[2];

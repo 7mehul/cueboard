@@ -37,6 +37,7 @@ Rules:
 - promises: something someone said they would do. Resolve dates like "Friday" or "in two weeks" against the document date.
 - resolved: KNOWN OPEN PROMISES this document shows were done, and KNOWN OBJECTIONS it shows are no longer a concern.
 - objections: concerns or pushback they raised, with the user's answer if one was given.
+- Each thing goes in one place. A concern is an objection and a promise is a promise: don't file either again as a fact about the person or their company.
 - facts, by topic: role, background, connection (how they know the user), interest (what they care about), quote (something worth repeating back), company, news, fund, portfolio, pain, tools (what they use today), decision (who decides, how). For "self": proof (a proof point the user used), avoid (something this person has already heard and shouldn't hear again), opener, ask.
 - happened: if the document records an interaction that already took place, where things were left.
 - meeting: only if the document invites the user to a meeting that hasn't happened yet.
@@ -111,7 +112,7 @@ export interface Proposal {
   companies: ProposedCompany[];
   items: Item[];
   // What was set aside, so the review can say so plainly.
-  dropped: { what: string; why: 'not_in_document' | 'number_not_in_quote' | 'already_known' | 'unknown_reference' | 'bad_date' }[];
+  dropped: { what: string; why: 'not_in_document' | 'number_not_in_quote' | 'already_known' | 'unknown_reference' | 'bad_date' | 'duplicate' }[];
 }
 
 // Quotes are compared loosely on spacing, case, curly quotes and dashes; on wording, not at all.
@@ -259,6 +260,18 @@ export function propose(memory: Memory, doc: Doc, x: Extraction): Proposal {
     items.push({ id: id('s'), kind: 'settled', text: o.text, quote: s.quote, objectionId: o.id });
   }
 
+  // One thing, one record. The model sometimes files a concern or a promise a second time as a
+  // fact about the person or their company, from the same words ("SSO is still the blocker" as
+  // Brightline's pain and as Jordan's concern). The concern or promise is the one kept: it can be
+  // answered, kept or settled later. A fact that shares only the sentence ("We use Otter today, and
+  // it's half the price") says something else and stays.
+  const tracked = items.filter(i => i.kind === 'objection' || i.kind === 'promise');
+  for (const f of items.filter(i => i.kind === 'fact')) {
+    if (!tracked.some(t => sameSentence(t.quote, f.quote) && sameGist(t.text, f.text))) continue;
+    items.splice(items.indexOf(f), 1);
+    dropped.push({ what: `fact “${f.text}”`, why: 'duplicate' });
+  }
+
   let meeting: ProposedMeeting | undefined;
   if (x.meeting) {
     if (!isDate(x.meeting.startsAt)) dropped.push({ what: 'the meeting time', why: 'bad_date' });
@@ -283,6 +296,21 @@ export function propose(memory: Memory, doc: Doc, x: Extraction): Proposal {
     ...(meeting ? { meeting } : {}),
     people: keptPeople, companies: companies.filter(c => used.has(c.ref)), items, dropped,
   };
+}
+
+// Two quotes from the same words: equal, or one inside the other.
+function sameSentence(a: string, b: string) {
+  const [x, y] = [trimPunct(flat(a)), trimPunct(flat(b))];
+  return !!x && !!y && (x.includes(y) || y.includes(x));
+}
+// Two lines that say the same thing: at least half the words of the shorter one, and at least two,
+// are in the other. Words are compared on their first five letters, so "blocks" meets "blocker".
+const STOP = new Set('the and for with from that this our their they them she her his its are was were has have had not but all any can will would just about into than then also still'.split(' '));
+const gist = (t: string) => new Set(normalize(t).split(' ').filter(w => /\d/.test(w) || (w.length > 2 && !STOP.has(w))).map(w => w.slice(0, 5)));
+function sameGist(a: string, b: string) {
+  const [x, y] = [gist(a), gist(b)];
+  const shared = [...x].filter(w => y.has(w)).length;
+  return shared >= 2 && shared * 2 >= Math.min(x.size, y.size);
 }
 
 function findMetric(memory: Memory, ownerId: string | undefined, label: string): Metric | undefined {

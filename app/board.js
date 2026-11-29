@@ -4629,6 +4629,7 @@ function printBoard() { closeMenu(); setTimeout(() => window.print(), 60); }
 // the meeting; without Claude, a draft is laid out from the board alone. Either way it's edited
 // here and copied out: nothing is sent from Cueboard.
 const firstNames = names => names.length < 2 ? names[0] || '' : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+const GOAL_VERB = /^(?:agree|align|answer|ask|book|build|catch|check|close|confirm|decide|discuss|explore|find|follow|get|hear|introduce|keep|land|learn|leave|lock|make|meet|move|pitch|plan|present|raise|renew|reset|review|secure|see|set|settle|share|show|sign|talk|understand|walk|win|work)\b/i;
 function recapRules() {
   const b = board(), all = els(), me = Mem.data && Mem.data.user;
   const people = all.filter(e => e.type === 'person').map(e => (e.name || '').trim().split(/\s+/)[0]).filter(Boolean);
@@ -4641,7 +4642,12 @@ function recapRules() {
   const about = plainOf(b.title).replace(/[\s:·-]*\b(?:follow[- ]?up|meeting|call|sync|check-?in|intro)\s*$/i, '').trim() || plainOf(b.title);
   const untitled = /^untitled\b/i.test(plainOf(b.title));
   const L = [untitled ? 'Subject: Following up on today' : `Subject: Following up: ${about}`, '', `Hi ${firstNames(people) || 'all'},`, '', 'Thanks for your time today. A quick recap:'];
-  if (goal) L.push('', `We met to ${plainOf(goal.text).replace(/^[A-Z]/, c => c.toLowerCase())}.`);
+  // "Get IT to commit to a date" reads as "We met to get IT…"; a goal that doesn't start with a verb
+  // ("Jordan agrees to renew") is said as it is.
+  if (goal) {
+    const g = plainOf(goal.text).trim().replace(/[.!]+$/, '');
+    L.push('', GOAL_VERB.test(g) ? `We met to ${g.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}.` : `What we were working toward: ${g}.`);
+  }
   if (live.length) L.push('', 'What we discussed', ...live.map(t => '- ' + plainOf(t)));
   else if (parts.length) L.push('', 'What we covered', ...parts.map(t => '- ' + plainOf(t)));
   if (owed.length) L.push('', 'Next steps', ...owed.map(t => '- ' + plainOf(t)));
@@ -4665,30 +4671,54 @@ ${boardJSON()}`;
 }
 // The demo's stand-in only knows the demo's documents: it can't write an email.
 const writesRecap = () => aiReady() && !(MODEL.status && MODEL.status.model === 'fake');
+// Opening the recap costs nothing: it opens on the draft laid out from the board, and Claude
+// drafts only when asked. Claude's draft, and anything typed into either one, is kept for the
+// board while Cueboard is open, so opening it again doesn't spend another call or lose an edit.
+const RECAPS = new Map();   // board id → { text, by: 'claude' | 'rules', edited, key }
+// What the recap is drafted from: the board's words, not where its cards sit.
+const recapKey = () => boardJSON().replace(/"(?:x|y|w)":-?\d+,?/g, '');
 async function openRecap() {
   closeMenu(); blurField();
   if (!board() || !els().length) { toast('Nothing on this board to recap yet'); return; }
   endSheet(); R = { mode: 'recap', busy: false }; sheet.hidden = false;
-  const draw = (text, by) => {
+  const id = board().id;
+  const draw = (d) => {
     R.busy = false;
     const ta = h('textarea', { class: 'in sh-ta rc-ta', rows: 16, 'aria-label': 'The recap', spellcheck: 'true' });
-    ta.value = text;
+    ta.value = d.text;
+    ta.addEventListener('input', () => { d.text = ta.value; d.edited = true; RECAPS.set(id, d); });
     const copy = async () => { try { await navigator.clipboard.writeText(ta.value); toast('Copied the recap. Paste it into an email.'); } catch (_) { ta.select(); toast('Select it all and copy'); } };
-    sheetFrame('The recap', by === 'claude' ? 'Drafted by Claude from the board and your notes from the call. Check it before you send it.'
-      : 'Laid out from the board and your notes from the call. Edit it, then copy it into an email.', [ta],
-      [writesRecap() && by !== 'claude' ? h('button', { class: 'btn', type: 'button', onclick: viaClaude }, ic('spark'), 'Draft it with Claude') : null,
+    const stale = d.key !== recapKey();
+    const sub = d.by === 'claude'
+      ? (stale ? 'Drafted by Claude before your latest changes to the board. Draft it again to include them, or edit it here.' : 'Drafted by Claude from the board and your notes from the call. Check it before you send it.')
+      : d.edited && stale ? 'Your edited draft. The board has changed since; edit it here or lay it out again.'
+        : 'Laid out from the board and your notes from the call. Edit it, then copy it into an email.';
+    sheetFrame('The recap', sub, [ta],
+      [writesRecap() ? h('button', { class: 'btn', type: 'button', onclick: () => viaClaude(d) }, ic('spark'), d.by === 'claude' ? 'Draft it again' : 'Draft it with Claude') : null,
+        d.edited && d.by === 'rules' && stale ? h('button', { class: 'btn', type: 'button', onclick: () => replace(d, fresh()) }, ic('tidy'), 'Lay it out again') : null,
         h('button', { class: 'btn', type: 'button', onclick: () => saveFile(fileName(board().title + ' recap', '.md'), ta.value, 'text/markdown;charset=utf-8') }, ic('download'), 'Download'),
         h('button', { class: 'btn primary', type: 'button', onclick: copy }, ic('copy'), 'Copy')]);
   };
-  const viaClaude = async () => {
+  const fresh = () => ({ text: recapRules(), by: 'rules', edited: false, key: recapKey() });
+  // A new draft over an edited one can be taken back.
+  const replace = (before, d) => {
+    if (d.by === 'claude' || d.edited) RECAPS.set(id, d); else RECAPS.delete(id);
+    if (R.mode !== 'recap') return;
+    draw(d);
+    if (before.edited) toast('Replaced your edited draft', { label: 'Undo', fn: () => { RECAPS.set(id, before); if (R.mode === 'recap') draw(before); } });
+  };
+  const viaClaude = async (before) => {
     R.busy = true;
     sheetFrame('The recap', null, [h('p', { class: 'sh-progress', text: 'Claude is drafting the recap…' })], null);
+    const key = recapKey();
     let t = null;
     try { t = await recapClaude(); } catch (_) { }
-    if (R.mode !== 'recap') return;
-    if (t) draw(t, 'claude'); else { draw(recapRules(), 'rules'); toast('Claude couldn’t draft it just now, so this one is laid out from the board'); }
+    if (R.mode !== 'recap') { if (t) RECAPS.set(id, { text: t, by: 'claude', edited: false, key }); return; }
+    if (t) replace(before, { text: t, by: 'claude', edited: false, key });
+    else { draw(before); toast('Claude couldn’t draft it just now. Try again in a moment, or edit this one.'); }
   };
-  if (writesRecap()) viaClaude(); else draw(recapRules(), 'rules');
+  const kept = RECAPS.get(id);
+  draw(kept && (kept.by === 'claude' || kept.edited) ? kept : fresh());
 }
 
 /* ---------- backups and board files ---------- */
