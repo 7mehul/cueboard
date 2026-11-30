@@ -9,6 +9,7 @@ npm install
 npm run demo                                     # the demo week at localhost:5190, no key needed
 npm test                                         # all tests
 npm run typecheck
+node scripts/build-app.ts --pages                # the online demo, into dist/pages/index.html
 ```
 
 Node 26 runs the TypeScript files directly; there's no build step except the app bundle, which
@@ -40,6 +41,10 @@ Release workflow then runs the tests and:
   tagging) and otherwise from the changes since the last release.
 
 Running the workflow by hand builds and checks both images without publishing anything.
+
+The online demo isn't released this way: the Online demo workflow publishes it to GitHub Pages
+from `main` whenever the app changes, once the tests pass. It needs Pages turned on once, in the
+repository's Settings → Pages, with Source set to GitHub Actions.
 
 Once, before the first release:
 

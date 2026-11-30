@@ -8,6 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NOTES_APPS } from '../connectors/index.ts';
+import { onlineBackend } from '../app/online.ts';
 
 // The server as attackers would meet it: real processes on spare ports, raw requests where a
 // browser or fetch would tidy the request up first. Each case was a crash or a leak once.
@@ -51,7 +52,7 @@ function raw(port: number, text: string, { hangUp = false } = {}): Promise<strin
 const get = (port: number, path: string, headers = '') => raw(port, `GET ${path} HTTP/1.1\r\nHost: localhost:${port}\r\n${headers}Connection: close\r\n\r\n`);
 const alive = async (port: number) => (await get(port, '/healthz-or-page')).length > 0 && (await fetch(`http://localhost:${port}/`)).status === 200;
 
-const LOCAL = await freePort(), LOCKED = await freePort(), NOTES = await freePort();
+const LOCAL = await freePort(), LOCKED = await freePort(), NOTES = await freePort(), DEMO = await freePort();
 const PASSWORD = randomBytes(15).toString('base64url');
 
 test('local server: nothing on disk but the app, and bad requests are answered, not fatal', async () => {
@@ -158,4 +159,46 @@ test('without a password, any name but this machine’s gets told how to open it
   assert.match(line, /^HTTP\/1\.1 403/);
   assert.deepEqual(await (await fetch(`http://localhost:${LOCAL}/api/session`, { headers: { 'x-cueboard': '1' } })).json(), { locked: false });
   assert.equal((await fetch(`http://localhost:${LOCAL}/api/signin`, { method: 'POST', headers: { 'x-cueboard': '1' }, body: '{}' })).status, 404);
+});
+
+// The online demo (app/online.ts) answers the page's calls itself, in the browser. What it answers
+// has to be what `npx cueboard demo` would, or the page would behave differently there.
+test('the online demo answers the page as the demo week’s server does', async () => {
+  await start(DEMO, ['--demo']);
+  const kept = new Map<string, string>();
+  const online = onlineBackend({ get: k => kept.get(k) ?? null, set: (k, v) => void kept.set(k, v), remove: k => void kept.delete(k) });
+  let cookie = '';
+  const both = async (path: string) => {
+    const r = await fetch(`http://localhost:${DEMO}${path}`, { headers: { 'x-cueboard': '1', ...(cookie ? { cookie } : {}) } });
+    const o = (await online.answer('GET', new URL(path, 'https://example.github.io/cueboard/'), null))!;
+    return { server: { status: r.status, body: await r.json() }, online: o as { status: number; body: any } };
+  };
+  const ids = (xs: { id: string; title?: string }[]) => xs.map(x => [x.id, x.title ?? '']);
+
+  let r = await both('/api/llm');
+  assert.deepEqual(r.online, r.server, 'the same stand-in for Claude');
+  assert.deepEqual((await both('/api/session')).online, (await both('/api/session')).server);
+
+  r = await both('/api/demo');
+  assert.deepEqual(Object.keys(r.online.body).sort(), Object.keys(r.server.body).sort());
+  assert.deepEqual(r.online.body.samples.map((x: { id: string }) => x.id), r.server.body.samples.map((x: { id: string }) => x.id));
+  assert.deepEqual(r.online.body.calendar, r.server.body.calendar);
+  for (const k of ['people', 'companies', 'meetings', 'commitments']) assert.deepEqual(ids(r.online.body.memory[k]), ids(r.server.body.memory[k]), k);
+
+  r = await both('/api/notes');
+  const granola = r.server.body.sources.find((s: { id: string }) => s.id === 'granola');
+  assert.deepEqual(r.online.body.sources, [granola], 'Granola, with its sample notes; nothing it would need a key for');
+  r = await both('/api/notes/granola?after=2026-01-01');
+  assert.deepEqual(ids(r.online.body.notes), ids(r.server.body.notes));
+
+  // The sample calendar: connected by the app's sign-in page, or by the online demo's own button.
+  assert.equal((await both('/api/calendar/events')).online.status, (await both('/api/calendar/events')).server.status);
+  const go = await fetch(`http://localhost:${DEMO}/oauth/google/start`, { redirect: 'manual' });
+  cookie = go.headers.get('set-cookie')!.split(';')[0];
+  online.connectCalendar();
+  r = await both('/api/calendar');
+  for (const k of ['configured', 'connected', 'via', 'fake']) assert.equal(r.online.body[k], r.server.body[k], k);
+  r = await both('/api/calendar/events');
+  assert.equal(r.online.body.email, r.server.body.email);
+  assert.deepEqual(ids(r.online.body.events), ids(r.server.body.events));
 });

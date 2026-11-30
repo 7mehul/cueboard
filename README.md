@@ -12,6 +12,8 @@ it came from. During the call, a small window floats over Zoom, Meet or Teams an
 
 ![A board drafted for a renewal check-in. Typing a goal, "Find out why their seats keep falling", redraws the plan, the opener, the ask and the questions around it.](docs/demo.gif)
 
+**[Try it in your browser](https://7mehul.github.io/cueboard/)**: a founder's week of meetings, with nothing to install.
+
 It works from what you already have: your calendar, your notes from past calls (pasted, or
 imported from Granola or Fathom), emails and invites. It remembers people, not transcripts, so the second
 meeting with someone knows where the first one left off.
@@ -24,6 +26,8 @@ stand-in model, not the real service yet: [what's been tried for real](#whats-be
 
 ## Try it in two minutes, no key needed
 
+In your browser: **[the online demo](https://7mehul.github.io/cueboard/)**. Or on your computer:
+
 ```bash
 npx cueboard demo
 ```
@@ -33,7 +37,9 @@ A founder's week is loaded: a renewal at risk, an investor partner meeting, a fi
 Type a goal in the bar at the top ("find out why seats are falling") and the board redraws
 around it. The demo uses a stand-in for Claude that only knows the demo's documents.
 
-Needs [Node.js](https://nodejs.org) 22 or later.
+Needs [Node.js](https://nodejs.org) 22 or later. The online demo is the same week in the page
+alone: nothing you type there leaves your browser, and your own calendar and notes apps only
+connect in Cueboard on your computer.
 
 ## Use it with Claude
 
@@ -298,7 +304,7 @@ node scripts/eval-extract.ts --verbose     # a real model reads the six sample d
 ## Run it
 
 ```bash
-npm test                                   # 182 tests: behaviour, the plan, calendar links and invites, research, the checker catching each broken rule, the judgment layer, memory, Today, notes connectors, calendar, refresh, the demo week, the server and its password
+npm test                                   # 187 tests: behaviour, the plan, calendar links and invites, research, the checker catching each broken rule, the judgment layer, memory, Today, notes connectors, calendar, refresh, the demo week, the online demo, the server and its password
 node scripts/show.ts followup              # print a board as text (first | followup | seed:<n>)
 node scripts/scale.ts --n 1000000          # generate, build and check a million boards
 node scripts/scale.ts --n 200000 --edge 0.5   # same, with planted problems in half the packets
@@ -334,6 +340,16 @@ landing on Maya's card for tomorrow, importing the Maya call from Granola, keepi
 promise, Floating a board. The demo documents to paste are under the paste box. It all lives in
 `scenarios/demo.ts`, with the reading a good model would give for each document;
 `test/demo.test.ts` checks that every one reads cleanly and every board passes the checker.
+
+The [online demo](https://7mehul.github.io/cueboard/) is this week with no server at all: the
+page's calls to the app are answered in the browser (`app/online.ts`) by the same stand-in, sample
+calendar and Granola notes. `test/serve.test.ts` checks it answers as the server does.
+
+```bash
+node scripts/build-app.ts --pages     # into dist/pages; open dist/pages/index.html
+```
+
+The **Online demo** workflow publishes it to GitHub Pages from `main` whenever the app changes.
 
 ## Research: who you're meeting
 
@@ -501,6 +517,7 @@ What to know:
 | `app/board.js`, `app/board.css`, `app/index.html` | The freeform canvas (from the prototype, extended) |
 | `app/float.css` | The floating in-call window (its code is the float section of `board.js`) |
 | `app/engine-entry.ts` | What the canvas gets from the engine: sample meetings and `boardFor()` |
+| `app/online.ts`, `app/pages-entry.ts` | The online demo: the app's answers to the page, given in the browser, and the engine built with them |
 | `scripts/serve.ts` | The local app (what `npm start` and `npx cueboard` run): the page, model calls, notes apps, the calendar, and the password when there is one |
 | `scripts/cli.ts` | The `cueboard` command: `demo`, a port, settings and its key file in `~/.cueboard` |
 | `scripts/build-package.ts`, `scripts/check-package.sh` | The npm package: the local app bundled into one file with nothing to install, and a check that runs it from a fresh install |
@@ -508,6 +525,7 @@ What to know:
 | `Dockerfile`, `compose.yaml` | Running it on your own server |
 | `scripts/check-image.sh` | Checks a built image: not root, won't start without a password, asks for it |
 | `.github/workflows/release.yml` | A version tag publishes the image and writes the release |
+| `.github/workflows/pages.yml` | Publishes the online demo to GitHub Pages from `main` |
 | `synth/` | Seeded synthetic packet generator that plants realistic problems |
 | `test/fixtures.ts` | The Dana Ruiz first meeting and follow-up |
 | `.env.example` | Every setting Cueboard reads, with no values |
@@ -543,7 +561,7 @@ Tried:
 - `npx cueboard`: packed, installed in a fresh folder and run there with no key and an empty home
   folder, on every push (`scripts/check-package.sh`); the demo week drafting its boards in a browser.
 - The Docker image, built and checked on every push (`scripts/check-image.sh`, Intel/AMD).
-- 182 tests, and the checker over a million generated boards.
+- 187 tests, and the checker over a million generated boards.
 
 Not yet tried:
 

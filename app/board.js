@@ -29,6 +29,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const RM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const narrow = () => window.matchMedia && matchMedia('(max-width: 760px)').matches;
 const Engine = window.CueEngine || null;
+// The online demo (GitHub Pages): no app behind the page; its engine answers the page's calls
+// itself (app/online.ts), with the demo week and a stand-in for Claude.
+const ONLINE = !!(Engine && Engine.online);
 
 const SOURCE_URL = 'https://github.com/7mehul/cueboard';
 const ICONS = {
@@ -2837,7 +2840,9 @@ async function sheetReading(llm) {
   const read = await Engine.readDocuments(Mem.data, docs, llm, i => { line.textContent = `Reading ${i + 1} of ${docs.length}: ${DOC_LABEL[docs[i].kind].toLowerCase()}`; });
   R.busy = false;
   if (!read.some(r => r.proposal)) {
-    const why = `Couldn’t read that: ${read[0] && read[0].error ? read[0].error : 'no answer came back'}. Try again in a moment.`;
+    const err = read[0] && read[0].error;
+    // Online, the stand-in's answer already says what it can read and where to read the rest.
+    const why = ONLINE && err ? err : `Couldn’t read that: ${err || 'no answer came back'}. Try again in a moment.`;
     if (R.back) sheetFrame('Couldn’t read those', null, [h('p', { class: 'sh-err', text: why })], [h('button', { class: 'btn', type: 'button', onclick: R.back }, 'Back')]);
     else sheetPaste(why);
     return;
@@ -3375,10 +3380,26 @@ async function calendarBoot() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncCalendar(false); queuePrep(); } });
 }
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+// Off to Google's sign-in (or, in the demo, straight back with the sample calendar). The online
+// demo has no sign-in page: it connects the sample calendar itself and comes back the same way.
+function startGoogle() {
+  if (!ONLINE) { location.assign('/oauth/google/start'); return; }
+  Engine.connectSampleCalendar();
+  const q = new URLSearchParams(location.search); q.set('calendar', 'connected');
+  location.assign(location.pathname + '?' + q + location.hash);
+}
 function calendarCard() {
   const st = CAL.status;
   if (!st) return null;
   const pitch = 'Connect your calendar and every meeting with someone from outside your company gets its board drafted before you ask. Cueboard only reads it.';
+  // Online, only the sample calendar can connect, and only once the demo week it belongs to is loaded.
+  if (ONLINE && !st.connected) {
+    if (!demoLoaded()) return null;
+    return h('div', { class: 'td-owed td-cal' }, h('h2', { text: 'Your meetings, by themselves' }),
+      h('p', { class: 'td-muted' + (CAL.error ? ' td-bad' : ''), text: CAL.error || 'The demo week comes with a calendar. Connect it and every meeting with someone from outside the company gets its board drafted before you ask.' }),
+      h('button', { class: 'btn primary', type: 'button', onclick: startGoogle }, ic('calendar'), 'Connect the sample calendar'),
+      h('p', { class: 'td-muted', text: 'Your own calendar (Google, Outlook or Apple) connects in Cueboard on your computer.' }));
+  }
   if (!st.connected) {
     // Any calendar app can share a private link; signing in with Google is the other way in, where
     // this server has a Google client set up.
@@ -3392,7 +3413,7 @@ function calendarCard() {
         h('li', {}, h('b', { text: 'Outlook: ' }), 'Settings, Calendar, Shared calendars, then Publish a calendar with “Can view all details”: copy the ICS link.'),
         h('li', {}, h('b', { text: 'Apple Calendar: ' }), 'share the calendar as a Public Calendar and copy its link.')),
       h('p', { class: 'td-muted', text: 'Anyone with the link can read your calendar, so Cueboard keeps it sealed in this browser and never logs it. You can reset it in your calendar’s settings at any time.' }));
-    const google = st.configured ? h('button', { class: 'btn', type: 'button', onclick: () => location.assign('/oauth/google/start') }, ic('calendar'), 'Or sign in with Google') : null;
+    const google = st.configured ? h('button', { class: 'btn', type: 'button', onclick: startGoogle }, ic('calendar'), 'Or sign in with Google') : null;
     const setup = !st.configured ? h('details', { class: 'td-setup' }, h('summary', { text: 'Or sign in with Google (set up on this machine)' }),
       h('ol', { class: 'gr-setup' },
         h('li', {}, 'In Google Cloud, create an OAuth client (type: Web application) with this redirect address:', h('code', { text: `${location.origin}/oauth/google/callback` })),
@@ -3420,7 +3441,9 @@ function researchCard() {
   box.addEventListener('change', () => { try { localStorage.setItem('cueboard.research', box.checked ? 'on' : 'off'); } catch (_) { } renderToday(); if (box.checked) queuePrep(); });
   return h('div', { class: 'td-owed td-research' }, h('h2', { text: 'Who you’re meeting' }),
     h('label', { class: 'td-check', for: 'td-research' }, box, h('span', { text: 'Look them up on the web before each meeting' })),
-    h('p', { class: 'td-muted', text: on
+    h('p', { class: 'td-muted', text: on && ONLINE
+      ? 'Their role, background and company news, with the page linked. The stand-in already knows the demo week’s people, so nothing is searched here; with Claude, their names and companies go to its web search.'
+      : on
       ? 'Their role, background and company news, once a month per person. Only what a page says, with the page linked. Their names and companies are sent to Claude’s web search.'
       : 'Off. Boards use only what you’ve pasted, imported or have in your calendar.' }));
 }
@@ -3549,6 +3572,15 @@ async function modelStatus() {
 }
 const claudeMissing = () => serverHere() && !!MODEL.status && !MODEL.status.available;
 const ANT_URL = 'https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart';
+// Online, Today says first what this is: the demo week in the browser, and where the real thing is.
+function onlineCard() {
+  if (!ONLINE) return null;
+  return h('div', { class: 'td-owed td-online' }, h('h2', { text: 'The online demo' }),
+    h('p', { class: 'td-muted', text: 'Everything here runs in your browser, with a stand-in for Claude that only knows the demo week. What you type stays in this browser.' }),
+    h('p', { class: 'td-muted', text: 'To prep your own meetings with Claude, run Cueboard on your computer:' }),
+    h('code', { class: 'td-cmd', text: 'npx cueboard' }),
+    h('p', { class: 'td-muted' }, h('a', { href: SOURCE_URL + '#readme', target: '_blank', rel: 'noopener noreferrer' }, 'How it works, and the code'), '.'));
+}
 function claudeCard() {
   if (!claudeMissing()) return null;
   return h('div', { class: 'td-owed td-claude' }, h('h2', { text: 'Claude isn’t connected' }),
@@ -3582,7 +3614,7 @@ async function loadDemo() {
   for (const x of Object.values(S.boards)) if (!x.example) { delete S.boards[x.id]; dirty.delete(x.id); await Store.remove(x.id); }
   try { localStorage.removeItem('cueboard.demo.done'); } catch (_) { }
   // The sample calendar connects without Google and comes back to Today, where boards draft.
-  location.assign('/oauth/google/start');
+  startGoogle();
 }
 const meetingOf = calId => Mem.data && Mem.data.meetings.find(m => m.calendar && m.calendar.id === calId);
 const sampleText = id => (DEMO.samples.find(x => x.id === id) || {}).text || '';
@@ -3777,7 +3809,7 @@ function renderToday() {
   const gr = notesOffered() && notesApps().length ? h('div', { class: 'td-owed' }, h('h2', { text: 'Notes you already have' }),
     h('p', { class: 'td-muted', text: `Bring in past meetings from ${notesAppNames()}, so follow-ups know where you left off.` }),
     h('button', { class: 'btn td-gr', type: 'button', onclick: () => openNotesImport() }, ic('note'), setUp.length === 1 ? `Import from ${setUp[0].name}` : 'Import notes')) : null;
-  todayEl.replaceChildren(top, h('div', { class: 'td-main' }, list, h('aside', { class: 'td-side' }, claudeCard(), demoGuide(), calendarCard(), researchCard(), paste, gr, owed)));
+  todayEl.replaceChildren(top, h('div', { class: 'td-main' }, list, h('aside', { class: 'td-side' }, onlineCard(), claudeCard(), demoGuide(), calendarCard(), researchCard(), paste, gr, owed)));
 }
 
 function meetingCard(m, key, now) {

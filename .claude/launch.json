@@ -58,6 +58,20 @@
         "5194"
       ],
       "port": 5194
+    },
+    {
+      "name": "cueboard-pages",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5195",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "dist"
+      ],
+      "port": 5195
     }
   ]
 }

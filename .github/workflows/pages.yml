@@ -1,0 +1,65 @@
+name: Online demo
+
+# The online demo on GitHub Pages: the app's page playing the demo week in the browser, with the
+# stand-in for Claude (app/online.ts), so anyone can try Cueboard without installing it. It's
+# rebuilt from main whenever the app changes, once the tests pass.
+#
+# Once, before the first run: in the repository's Settings → Pages, set Source to GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'src/**'
+      - 'scenarios/**'
+      - 'connectors/**'
+      - 'synth/**'
+      - 'test/**'
+      - 'scripts/build-app.ts'
+      - 'docs/social-preview.png'
+      - 'package-lock.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, and a newer push waits rather than cancelling one halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Build the online demo
+        run: node scripts/build-app.ts --pages
+        env:
+          CUE_PAGES_URL: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
