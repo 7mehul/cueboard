@@ -298,7 +298,7 @@ node scripts/eval-extract.ts --verbose     # a real model reads the six sample d
 ## Run it
 
 ```bash
-npm test                                   # 180 tests: behaviour, the plan, calendar links and invites, research, the checker catching each broken rule, the judgment layer, memory, Today, notes connectors, calendar, refresh, the demo week, the server and its password
+npm test                                   # 182 tests: behaviour, the plan, calendar links and invites, research, the checker catching each broken rule, the judgment layer, memory, Today, notes connectors, calendar, refresh, the demo week, the server and its password
 node scripts/show.ts followup              # print a board as text (first | followup | seed:<n>)
 node scripts/scale.ts --n 1000000          # generate, build and check a million boards
 node scripts/scale.ts --n 200000 --edge 0.5   # same, with planted problems in half the packets
@@ -529,22 +529,30 @@ What to know:
 
 Tried:
 
-- Boards drafted by Claude (`claude-opus-5-5`): all six scenarios passed, before the board became
-  a plan. The Assistant panel, through an `ant` sign-in.
+- **The demo week with real Claude** (`claude-opus-5-5`, through an `ant` sign-in), on 28 November
+  2026: 16 calls, about 91,000 tokens. Claude drafted the plans for three boards, about 30 seconds
+  each; read a pasted email into memory, every item quoted word for word and matched to the right
+  meeting, and updated its board; rebuilt a plan around a typed goal; added cards from the
+  Assistant; acted on a comment; and drafted the recap. It turned up five problems, all fixed
+  since: a paste drafted its board twice, two demo lines disagreed on the renewal date, a card
+  Claude made bigger covered the one below, the email's reading filed two concerns twice, and
+  opening the recap made a call before you asked. The last two fixes haven't met real Claude yet.
+- Boards drafted by Claude for the six persona scenarios: all six passed, before the board became
+  a plan.
 - A real Google Calendar feed, by its link.
 - `npx cueboard`: packed, installed in a fresh folder and run there with no key and an empty home
   folder, on every push (`scripts/check-package.sh`); the demo week drafting its boards in a browser.
 - The Docker image, built and checked on every push (`scripts/check-image.sh`, Intel/AMD).
-- 180 tests, and the checker over a million generated boards.
+- 182 tests, and the checker over a million generated boards.
 
 Not yet tried:
 
-- **Plans drafted by real Claude.** The goal-first board (parts with their minutes, cards under
-  each) has only run with the stand-in model.
-- **Reading pastes with real Claude.** The last real run failed: the answer format was too big for
-  Claude's structured output. It has been cut down since, but not run again
-  (`node scripts/eval-extract.ts` is the check).
-- **Research** with Claude's real web search.
+- **Your own meetings.** Real Claude has only seen the demo week's made-up founder, not real
+  calendars, notes and email threads.
+- **Reading many documents.** One real email read cleanly; the six sample documents
+  (`node scripts/eval-extract.ts`) haven't been run since the answer format was cut down, after
+  the last run failed for being too big for Claude's structured output.
+- **Research** with Claude's real web search (it was off for the demo week run).
 - **Google sign-in** with a real Google account, and **Granola** and **Fathom** with real
   accounts. (A made-up Granola key gets Granola's refusal, shown plainly; that's all so far.)
 - **Calendar links from Outlook and Apple**, and invite files sent by real calendars.
