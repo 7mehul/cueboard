@@ -36,7 +36,8 @@ Release workflow then runs the tests and:
   runs it from a fresh install first);
 - checks the Docker image on Intel/AMD and ARM (`scripts/check-image.sh`) and publishes it to
   `ghcr.io/7mehul/cueboard`;
-- writes the GitHub release from the commits.
+- writes the GitHub release, from `docs/releases/<tag>.md` when there is one (write it before
+  tagging) and otherwise from the changes since the last release.
 
 Running the workflow by hand builds and checks both images without publishing anything.
 

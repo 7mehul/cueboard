@@ -1,0 +1,55 @@
+name: Something's wrong
+description: A board, the canvas, a connector or the setup doesn't do what it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for writing it up. Please leave out anything private: real names, emails, notes, calendar links or keys. Made-up ones are fine.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: In the demo week if you can (`npx cueboard demo`), so anyone can follow along.
+      placeholder: |
+        1. Load the demo week
+        2. Open the Brightline board
+        3. …
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you run Cueboard
+      options:
+        - npx cueboard
+        - npx cueboard demo
+        - From a clone (npm start or npm run demo)
+        - Docker, on a server
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Which model
+      options:
+        - Claude, signed in with ant
+        - Claude, with ANTHROPIC_API_KEY
+        - The demo's stand-in (no key)
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Cueboard, Node (`node -v`), browser and operating system.
+      placeholder: cueboard 0.1.0, Node 22.12, Chrome, macOS
+  - type: textarea
+    id: terminal
+    attributes:
+      label: What the terminal printed
+      description: From the window running `cueboard`, if anything there looked like an error. Check it holds no keys or private text first.
+      render: text

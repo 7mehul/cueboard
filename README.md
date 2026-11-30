@@ -1,5 +1,9 @@
 # Cueboard
 
+[![Tests](https://github.com/7mehul/cueboard/actions/workflows/ci.yml/badge.svg)](https://github.com/7mehul/cueboard/actions/workflows/ci.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Node.js 22 or later](https://img.shields.io/badge/node-%E2%89%A522-339933)](https://nodejs.org)
+
 **Visual prep for your next meeting.** Say in a line what a meeting is for, and Cueboard draws
 how it should run: the goal across the top, the meeting's parts in order with their minutes,
 and under each part what you need in it, from the people and their history to the numbers, the
@@ -76,8 +80,9 @@ It rebuilds the page as you edit; [CONTRIBUTING.md](CONTRIBUTING.md) has the res
 | Other notes apps (Fireflies, tl;dv, Otter…) | Not yet: [add one](CONNECTORS.md). It's one file and its test | |
 | Gmail, CRMs | Planned | |
 
-"Built" means tested here with sample data or the stand-in model. If you try one for real, an
-issue saying whether it worked helps.
+"Built" means tested here with sample data or the stand-in model. If you try one for real,
+[say whether it worked](https://github.com/7mehul/cueboard/issues/new?template=tried-for-real.yml);
+it takes a minute and helps more than anything.
 
 ## How it's built
 

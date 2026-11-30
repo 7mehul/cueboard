@@ -1,0 +1,42 @@
+name: I tried it for real
+description: Say whether something worked with your real Claude, calendar or notes app.
+title: "Tried for real: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Much of Cueboard has only met sample data and a stand-in model so far ([what's been tried](https://github.com/7mehul/cueboard#whats-been-tried-for-real)). A few lines on what happened with the real thing help more than anything else, even when it just worked. Leave out anything private.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What you tried
+      options:
+        - Claude reading what I pasted
+        - Plans and boards drafted by Claude
+        - Research on the people I'm meeting
+        - A calendar link from Google
+        - A calendar link from Outlook
+        - A calendar link from Apple
+        - Google sign-in
+        - Granola
+        - Fathom
+        - Float in a real call
+        - A server behind HTTPS, or the Docker image on ARM
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options:
+        - It worked
+        - Partly
+        - It didn't
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened
+      description: What you expected, what you got, anything that surprised you.
