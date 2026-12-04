@@ -15,8 +15,8 @@ it came from. During the call, a small window floats over Zoom, Meet or Teams an
 **[Try it in your browser](https://7mehul.github.io/cueboard/)**: a founder's week of meetings, with nothing to install.
 
 It works from what you already have: your calendar, your notes from past calls (pasted, or
-imported from Granola, Fathom or tl;dv), emails and invites. It remembers people, not transcripts,
-so the second meeting with someone knows where the first one left off.
+imported from Granola, Fathom, Avoma or tl;dv), emails and invites. It remembers people, not
+transcripts, so the second meeting with someone knows where the first one left off.
 
 It runs on your own computer, with your own Claude key. There's no Cueboard cloud and no
 account: your boards and memory stay in your browser.
@@ -82,6 +82,7 @@ It rebuilds the page as you edit; [CONTRIBUTING.md](CONTRIBUTING.md) has the res
 | Paste: invites, email threads, notes, transcripts | Built. The current version not yet tried with real Claude | Claude, to read them. Paste several at once, or drop text files; each piece is sorted and dated |
 | Granola notes | Built. Not yet tried with a real Granola account | A Granola Business plan API key |
 | Fathom notes | Built from Fathom's API reference. Not yet tried with a real Fathom account | A Fathom API key (User Settings → API Access) |
+| Avoma notes | Built from Avoma's API reference. Not yet tried with a real Avoma account | An Avoma API key (Settings → Organization → Developer; an admin makes it) |
 | tl;dv notes | Built from tl;dv's v1alpha1 API reference. Not yet tried with a real tl;dv account | A tl;dv API key. The organizer needs a Pro, Business or Enterprise plan; organization-wide API access requires Enterprise |
 | Your profile and goals | Works | Fill in "About you" once |
 | Other notes apps (Fireflies, Otter…) | Not yet: [add one](CONNECTORS.md). It's one file and its test | |
@@ -287,7 +288,8 @@ paste ─▶ read (model) ─▶ check (code) ─▶ review (you) ─▶ memory 
   possible), then the transcript with you as "Me". Every record keeps a link back to the note in
   the app, shown in Float's sources. Granola needs a Granola API key (Business plan: Settings →
   Connectors → API keys) set as `GRANOLA_API_KEY` in Cueboard's settings; Fathom needs
-  `FATHOM_API_KEY` (User Settings → API Access); tl;dv needs `TLDV_API_KEY` (Personal settings →
+  `FATHOM_API_KEY` (User Settings → API Access); Avoma needs `AVOMA_API_KEY` (Settings →
+  Organization → Developer, made by an admin); tl;dv needs `TLDV_API_KEY` (Personal settings →
   API keys). tl;dv API access requires a paid meeting organizer (Pro, Business or Enterprise);
   organization-wide access requires Enterprise. You're "Me" by your About you, even in a
   meeting a colleague recorded and shared. Keys
@@ -508,7 +510,7 @@ What to know:
 | `src/memory/split.ts` | One paste into several documents: where each starts, what it is, when it's from |
 | `src/memory/today.ts` | What Today shows: meetings by day, board status, changes since last time, what's owed |
 | `src/memory/notes.ts` | Meeting notes from any notes app, as one document to read into memory |
-| `connectors/` | One file per notes app (`granola.ts`, `fathom.ts`), what they share (`kit.ts`), how to test one (`testing.ts`), and an example to copy ([CONNECTORS.md](CONNECTORS.md)) |
+| `connectors/` | One file per notes app (`granola.ts`, `fathom.ts`, `avoma.ts`), what they share (`kit.ts`), how to test one (`testing.ts`), and an example to copy ([CONNECTORS.md](CONNECTORS.md)) |
 | `src/memory/calendar.ts` | Calendar events into memory; a board's fingerprint; which boards to draft or refresh |
 | `src/refresh.ts` | Bringing a drafted board up to date while keeping everything the user did |
 | `scripts/google.ts` | Google sign-in, the sealed grant, reading events |
@@ -574,8 +576,8 @@ Not yet tried:
   (`node scripts/eval-extract.ts`) haven't been run since the answer format was cut down, after
   the last run failed for being too big for Claude's structured output.
 - **Research** with Claude's real web search (it was off for the demo week run).
-- **Google sign-in** with a real Google account, and **Granola** and **Fathom** with real
-  accounts. (A made-up Granola key gets Granola's refusal, shown plainly; that's all so far.)
+- **Google sign-in** with a real Google account, and **Granola**, **Fathom** and **Avoma** with
+  real accounts. (A made-up Granola key gets Granola's refusal, shown plainly; that's all so far.)
 - **Calendar links from Outlook and Apple**, and invite files sent by real calendars.
 - **Float in a real call**: the window that stays on top of Zoom, Meet or Teams in Chrome.
 - **A server behind a real HTTPS proxy and domain**, the image on an ARM server, and the release

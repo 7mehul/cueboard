@@ -1,9 +1,9 @@
 # Adding your notes app
 
 Cueboard reads past meetings from the app you take notes in, so the next board with those people
-knows where you left off. Granola, Fathom and tl;dv so far. Adding another app takes one file and
-its test. Cueboard handles the rest: the import screen, the requests, retries, error messages,
-and checking what comes back.
+knows where you left off. Granola, Fathom, Avoma and tl;dv so far. Adding another app takes one
+file and its test. Cueboard handles the rest: the import screen, the requests, retries, error
+messages, and checking what comes back.
 
 You need an app with an API that gives people a key for their own notes. You don't need the app
 itself to write the connector: the test runs it against a fake copy of the API.

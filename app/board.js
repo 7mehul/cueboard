@@ -112,6 +112,7 @@ const ICONS = {
   routeElbow: '<path d="M4.5 18.5H12V5.5h7.5"/><circle cx="4.5" cy="18.5" r="1.4"/><circle cx="19.5" cy="5.5" r="1.4"/>',
   routeCurve: '<path d="M4.5 18.5C12 18.5 12 5.5 19.5 5.5"/><circle cx="4.5" cy="18.5" r="1.4"/><circle cx="19.5" cy="5.5" r="1.4"/>',
   eraser: '<path d="M9 20h11"/><path d="M5.6 14.6l7.6-7.6a2 2 0 012.8 0l2.4 2.4a2 2 0 010 2.8L12 18.6H9.6z"/><path d="M9.5 10.7l4.6 4.6"/>',
+  keyboard: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8"/>',
 };
 const svgStr = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
 function ic(name) { const s = document.createElement('span'); s.className = 'ic'; s.innerHTML = svgStr(name); return s; }
@@ -639,7 +640,9 @@ const isNumCell = t => /^[\s(]*[-−+]?[$€£¥]?\s?\d[\d,.]*\s?(?:%|[kKmMbB]n?
 const MD_INLINE = /\*\*\*([^*\n]+?)\*\*\*|\*\*([^*\n]+?)\*\*|\*([^*\s](?:[^*\n]*?[^*\s])?)\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const MD_LIST = /^(\s*)([-•*]|\d{1,2}[.)])\s+/;
 const hasMarks = (t, multi) => /\*[^*\s]|`[^`\n]+`|\]\(https?:\/\//.test(t) || (multi && /^\s*(?:[-•*]|\d{1,2}[.)])\s+\S/m.test(t));
-const MODK = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
+// Check userAgentData first when available so platform labels match even when navigator.platform is generic.
+const IS_MAC = /\b(Mac|iPhone|iPad)/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '');
+const MODK = IS_MAC ? '⌘' : 'Ctrl';
 // Each piece of text remembers where it starts in what was typed, so a click keeps its place.
 function mdInline(parent, text, base) {
   const put = (into, str, at) => { if (!str) return; const t = document.createTextNode(str); t.__r = at; into.append(t); };
@@ -2465,6 +2468,11 @@ function openMenu(mode) {
     if (els().length) menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: openRecap }, ic('send'), h('span', { class: 'mi-main' }, h('span', { class: 'mi-title', text: 'Write the recap…' }), h('span', { class: 'mi-sub', text: 'After the call: the email to send' }))));
     menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => openMenu('share') }, ic('share'), h('span', { class: 'mi-main' }, h('span', { class: 'mi-title', text: 'Export and back up…' }), h('span', { class: 'mi-sub', text: 'As text, a document or a PDF; backups' }))));
     menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: () => openMenu('delete') }, ic('trash'), h('span', { class: 'mi-main' }, h('span', { class: 'mi-title', text: 'Delete this board…' }))));
+    menu.append(h('hr'));
+    menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: openShortcuts },
+      ic('keyboard'),
+      h('span', { class: 'mi-main' }, h('span', { class: 'mi-title', text: 'Keyboard shortcuts' })),
+      h('kbd', { class: 'kbd', text: '?' })));
     // AGPL-3.0: whoever runs Cueboard for others offers them its source. Point this at your fork if you change it.
     if (SERVER.locked) menu.append(h('button', { class: 'menu-item', type: 'button', role: 'menuitem', onclick: signOut }, ic('back'), h('span', { class: 'mi-main' }, h('span', { class: 'mi-title', text: 'Sign out' }), h('span', { class: 'mi-sub', text: 'Your boards stay in this browser' }))));
     menu.append(h('a', { class: 'menu-src', href: SOURCE_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Source code · AGPL-3.0'));
@@ -2698,7 +2706,8 @@ async function memoryModel() {
 
 const sheet = h('div', { id: 'sheet', hidden: true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-h' });
 app.append(sheet);
-sheet.addEventListener('keydown', e => { if (e.key === 'Escape' && !R.busy) { e.preventDefault(); closeSheet(); } });
+// Stop Escape from also reaching the board or Today behind the modal after closing the sheet.
+sheet.addEventListener('keydown', e => { if (e.key === 'Escape' && !R.busy) { e.preventDefault(); e.stopPropagation(); closeSheet(); } });
 sheet.addEventListener('pointerdown', e => { if (e.target === sheet && !R.busy) closeSheet(); });
 let R = {};
 
@@ -2748,7 +2757,11 @@ function pasteApart(ta, after) {
     after();
   });
 }
-function closeSheet() { endSheet(); sheet.hidden = true; sheet.textContent = ''; R = {}; }
+function closeSheet() {
+  const inSheet = sheet.contains(document.activeElement);
+  endSheet(); sheet.hidden = true; sheet.textContent = ''; R = {};
+  if (inSheet && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
 // Something waiting on the sheet (invites waiting for About you) hears that it's gone.
 function endSheet() { const f = R.onClose; R.onClose = null; if (f) f(); }
 const sheetOpen = () => !sheet.hidden;
@@ -2760,6 +2773,80 @@ function sheetFrame(title, sub, body, foot) {
       h('button', { class: 'btn icon-only', type: 'button', 'aria-label': 'Close', onclick: () => { if (!R.busy) closeSheet(); } }, ic('close'))),
     h('div', { class: 'sh-body' }, body),
     foot ? h('footer', { class: 'sh-foot' }, foot) : null));
+}
+
+// Shortcuts match the real handlers below and in floatKey, adapted for the current platform.
+function openShortcuts() {
+  closeMenu(); closePop(); blurField();
+  endSheet(); R = { mode: 'shortcuts', busy: false };
+  sheet.hidden = false;
+  const shift = IS_MAC ? '⇧' : 'Shift', alt = IS_MAC ? 'Option' : 'Alt';
+  const mod = (...keys) => [MODK, ...keys];
+  const cluster = (...keys) => h('span', { class: 'kb-pair' }, keys.map(k => h('kbd', { class: 'kbd', text: k })));
+  const combo = keys => h('span', { class: 'kb-pair' }, keys.flatMap((k, i) => {
+    const sep = i && (!IS_MAC || /^(drag|click|scroll)$/.test(k));
+    return [sep ? h('span', { class: 'kb-plus', text: '+' }) : null, h('kbd', { class: 'kbd', text: k })];
+  }));
+  const row = (label, ...parts) => h('div', { class: 'kb-row' },
+    h('span', { class: 'kb-lbl', text: label }),
+    h('span', { class: 'kb-keys' }, parts.flatMap((p, i) => [
+      i ? h('span', { class: 'kb-or', text: 'or' }) : null,
+      p instanceof Node ? p : combo(p),
+    ])));
+  const sec = (title, ...rows) => h('section', { class: 'kb-sec' }, h('h3', { text: title }), ...rows);
+  const col = (...secs) => h('div', { class: 'kb-col' }, ...secs);
+  sheetFrame('Keyboard shortcuts', 'Keys that work on the board, while writing, and during a call.',
+    [h('div', { class: 'kb-grid' },
+      col(
+        sec('Board and view',
+          row('Pan around', ['Space', 'drag']),
+          row('Zoom in or out', mod('scroll')),
+          row('Float beside the call', ['F']),
+          row('Clear selection or close', ['Esc']),
+          row('Keyboard shortcuts', ['?'])),
+        sec('Selection and items',
+          row('Undo', mod('Z')),
+          row('Redo', mod(shift, 'Z'), mod('Y')),
+          row('Select all', mod('A')),
+          row('Copy', mod('C')),
+          row('Cut', mod('X')),
+          row('Paste', mod('V')),
+          row('Duplicate', mod('D')),
+          row('Delete selection', ['Delete'], ['Backspace']),
+          row('Edit item or arrow label', ['Enter']),
+          row('Nudge 1 px (10 px with Shift)', cluster('↑', '↓', '←', '→')),
+          row('Group', mod('G')),
+          row('Ungroup', mod(shift, 'G')),
+          row('Bring to front', mod(']')),
+          row('Send to back', mod('[')),
+          row('Move without snapping', [alt, 'drag']),
+          row('Keep proportions or 15° steps', ['Shift', 'drag']))),
+      col(
+        sec('While writing',
+          row('Bold', mod('B')),
+          row('Italic', mod('I')),
+          row('Open link', mod('click')),
+          row('Next table cell', ['Tab']),
+          row('Previous table cell', ['Shift', 'Tab']),
+          row('New point or next row', ['Enter']),
+          row('Finish editing', mod('Enter')),
+          row('Stop editing', ['Esc'])),
+        sec('Drawing',
+          row('Pen', ['P']),
+          row('Highlighter', ['H']),
+          row('Eraser', ['E']),
+          row('Exit drawing', ['Esc'])),
+        sec('Glance and Float',
+          row('Find on board', ['/']),
+          row('Hide or show Float', ['H']),
+          row('Essentials view in Float', ['C']),
+          row('Show sources in Float', ['S']),
+          row('Jot a note in Float', ['N']),
+          row('Start or pause timer in Float', ['T']),
+          row('Next or previous card in Float', cluster('J', 'K'), cluster('↑', '↓')))))],
+    [h('button', { class: 'btn primary', type: 'button', onclick: closeSheet }, 'Done')]);
+  const closeBtn = $('.sh-head .btn', sheet);
+  if (closeBtn) closeBtn.focus();
 }
 
 // Who the user is decides whose side everything is on, so it's asked once, up front.
@@ -3651,7 +3738,7 @@ function demoGuide() {
       step('lena', lenaWhen(lena), 'Add what happened. What Lena says about Maya ends up on tomorrow’s Larkspur board too.', 'Add the notes', () => { if (lena) openSheet('notes', { meetingId: lena.id, text: sampleText('lena') }); }),
       step('granola', 'Bring in the call with Maya from Granola', 'The partner meeting board learns where you left off: the cohort table, churn, the Zoom question.', notesOffered() ? 'Import from Granola' : null, () => openNotesImport('granola')),
       step('cohort', 'Keep a promise', 'Paste the email where you sent Maya the cohort table. The promise drops off what you owe.', 'Paste the email', () => pasteSample('cohort')),
-      step('float', 'Float a board beside the call', 'A small window over Zoom or Meet in Chrome. H hides it, S shows sources, F finds anything.', 'Float the Larkspur board', () => openMeeting('demo_larkspur_partner', true)),
+      step('float', 'Float a board beside the call', 'A small window over Zoom or Meet in Chrome. H hides it, S shows sources, / finds anything.', 'Float the Larkspur board', () => openMeeting('demo_larkspur_partner', true)),
       step('edit', 'Make a board yours', 'Fill in a Goal or add a note, then paste something new about that meeting. Your changes stay; the rest updates.', null)));
 }
 
@@ -5367,8 +5454,14 @@ world.addEventListener('click', e => {
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown', e => {
   const t = e.target;
-  const typing = t && t.closest && t.closest('input, textarea, [contenteditable]');
   const mod = e.metaKey || e.ctrlKey, key = (e.key || '').toLowerCase();
+  const shortcutKey = e.key === '?' || (e.shiftKey && (e.key === '/' || e.code === 'Slash'));
+  if (sheetOpen()) {
+    if (e.key === 'Escape' && !R.busy) { e.preventDefault(); e.stopPropagation(); closeSheet(); }
+    else if (!mod && !e.altKey && shortcutKey && R.mode === 'shortcuts') { e.preventDefault(); e.stopPropagation(); closeSheet(); }
+    return;
+  }
+  const typing = t && (t.isContentEditable || (t.closest && t.closest('input, textarea, [contenteditable]')));
   if (typing) return;
   if ((e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button')) return;
   if (e.key === ' ') { e.preventDefault(); if (!S.space) { S.space = true; canvas.classList.add('space'); } return; }
@@ -5382,6 +5475,7 @@ document.addEventListener('keydown', e => {
     if (S.multi.size || S.selLink) { setSelection([]); return; }
     return;
   }
+  if (!mod && !e.altKey && shortcutKey) { e.preventDefault(); openShortcuts(); return; }
   if (!mod && key === 'f' && !S.pen) { e.preventDefault(); toggleFloat(); return; }
   if (S.glance) { if (e.key === '/') { e.preventDefault(); gQ.focus(); } return; }
   if (S.pen && !mod) {
