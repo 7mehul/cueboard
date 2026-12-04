@@ -1,7 +1,7 @@
 # Adding your notes app
 
 Cueboard reads past meetings from the app you take notes in, so the next board with those people
-knows where you left off. Granola and Fathom so far. Adding another app takes one file and its
+knows where you left off. Granola, Fathom and Avoma so far. Adding another app takes one file and its
 test. Cueboard handles the rest: the import screen, the requests, retries, error messages,
 and checking what comes back.
 
