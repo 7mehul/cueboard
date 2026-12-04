@@ -14,8 +14,10 @@ it came from. During the call, a small window floats over Zoom, Meet or Teams an
 
 **[Try it in your browser](https://7mehul.github.io/cueboard/)**: a founder's week of meetings, with nothing to install.
 
+If Cueboard is useful to you, a ⭐ helps other people find it.
+
 It works from what you already have: your calendar, your notes from past calls (pasted, or
-imported from Granola or Fathom), emails and invites. It remembers people, not transcripts, so the second
+imported from Granola, Fathom or Avoma), emails and invites. It remembers people, not transcripts, so the second
 meeting with someone knows where the first one left off.
 
 It runs on your own computer, with your own Claude key. There's no Cueboard cloud and no
@@ -306,7 +308,7 @@ node scripts/eval-extract.ts --verbose     # a real model reads the six sample d
 ## Run it
 
 ```bash
-npm test                                   # 187 tests: behaviour, the plan, calendar links and invites, research, the checker catching each broken rule, the judgment layer, memory, Today, notes connectors, calendar, refresh, the demo week, the online demo, the server and its password
+npm test                                   # 193 tests: behaviour, the plan, calendar links and invites, research, the checker catching each broken rule, the judgment layer, memory, Today, notes connectors, calendar, refresh, the demo week, the online demo, the server and its password
 node scripts/show.ts followup              # print a board as text (first | followup | seed:<n>)
 node scripts/scale.ts --n 1000000          # generate, build and check a million boards
 node scripts/scale.ts --n 200000 --edge 0.5   # same, with planted problems in half the packets
@@ -563,7 +565,7 @@ Tried:
 - `npx cueboard`: packed, installed in a fresh folder and run there with no key and an empty home
   folder, on every push (`scripts/check-package.sh`); the demo week drafting its boards in a browser.
 - The Docker image, built and checked on every push (`scripts/check-image.sh`, Intel/AMD).
-- 187 tests, and the checker over a million generated boards.
+- 193 tests, and the checker over a million generated boards.
 
 Not yet tried:
 
